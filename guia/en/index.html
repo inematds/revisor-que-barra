@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="guia-formato" content="2.1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gatekeeper Reviewer — another AI checks changes before they enter your project</title>
+<meta name="description" content="Your AI says it's done, and you can't check everything. Put another AI at your project's door and see which one blocked the most bugs in our test.">
+<meta property="og:title" content="Gatekeeper Reviewer: another AI checks before it gets in">
+<meta property="og:description" content="One AI does the work, another checks it, and you decide knowing what could break. Free at inema.club.">
+<meta property="og:image" content="https://inematds.github.io/revisor-que-barra/guia/assets/banner-en.jpg">
+<link rel="alternate" hreflang="pt-BR" href="https://inematds.github.io/revisor-que-barra/guia/">
+<link rel="alternate" hreflang="en" href="https://inematds.github.io/revisor-que-barra/guia/en/">
+<link rel="alternate" hreflang="es" href="https://inematds.github.io/revisor-que-barra/guia/es/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0c10; --bg2:#14141b; --card:#16161e; --line:#272730; --dash:#4b4b5a;
+    --txt:#e9e9ee; --mut:#9a9aa6;
+    --fill:#FACC15; --tinta:#1a1206; --amb-t:#FACC15; --amb:#FACC15;
+    --link:#FACC15; --foco:#FACC15; --dica:#16161e; --dica-b:#FACC15;
+    --sky:#38bdf8; --pro:#cbd5e1; --azul:#3B9EFF;
+    --bad:#F0918A; --badbg:#2a1214; --ok:#7CE0C6;
+    color-scheme:dark;
+  }
+  body.light{
+    --bg:#f6f7f9; --bg2:#eceef2; --card:#ffffff; --line:#e1e3ea; --dash:#b4b7c4;
+    --txt:#1a1a22; --mut:#5b5b68;
+    --amb-t:#1a1a22; --amb:#a16207; --link:#854d0e; --foco:#1a1a22;
+    --dica:#FEF9C3; --dica-b:#EAB308;
+    --sky:#0369a1; --pro:#b45309; --azul:#0b63c4;
+    --bad:#A83426; --badbg:#fdecea; --ok:#0E6B55;
+    color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+  body{margin:0;background:var(--bg);color:var(--txt);font:400 17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  h1,h2,h3{font-family:Sora,system-ui,sans-serif;margin:0;line-height:1.12;letter-spacing:-.02em}
+  p{margin:0}
+  a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+  body.light a{text-decoration-color:#FACC15;text-decoration-thickness:3px}
+  :focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:4px}
+  svg{flex:none}
+  code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  .col{max-width:760px}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* barra do topo */
+  .topo{border-bottom:1px solid var(--line)}
+  .topo .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+  .topo a{text-decoration:none;font:600 .875rem Sora,sans-serif}
+  .marca{display:inline-flex;align-items:center;gap:7px}
+  .marca .logo{color:var(--amb-t)}
+  .marca .inema{color:var(--sky)} .marca .pro{color:var(--pro)} .marca .sep{color:var(--mut);opacity:.6}
+  .menu{display:flex;gap:4px 18px;flex-wrap:wrap}
+  .menu a{color:var(--mut)} .menu a:hover{color:var(--txt)}
+  .lang{display:inline-flex;gap:2px}
+  .lang a{color:var(--mut);padding:.35em .55em;border-radius:6px}
+  .lang a.on{color:var(--txt);background:var(--bg2)}
+
+  /* TOPO */
+  .hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-areas:"top f2" "bot f1";column-gap:44px;row-gap:26px;align-items:start;padding-top:40px;padding-bottom:56px}
+  .h-top{grid-area:top}.h-bot{grid-area:bot;align-self:start}
+  .marcao{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin-bottom:16px}
+  .marcao .nm{font:800 clamp(2rem,4.4vw,2.9rem)/1 Sora,sans-serif;letter-spacing:-.01em;text-transform:uppercase;color:var(--azul)}
+  .marcao .esp{font:800 clamp(.95rem,1.7vw,1.15rem)/1.25 Sora,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--amb-t)}
+  body.light .marcao .esp{background:linear-gradient(transparent 55%,#FACC15 55%);padding:0 .2em}
+  .manchete{display:block;font-size:clamp(1.7rem,3.6vw,2.5rem);font-weight:800;line-height:1.08;letter-spacing:-.03em}
+  .manchete .l{display:block;text-wrap:balance}
+  .manchete em{font-style:normal;color:var(--amb-t)}
+  body.light .manchete em{background:linear-gradient(transparent 62%,#FACC15 62%)}
+  .lead{font-size:clamp(1.05rem,1.45vw,1.18rem);line-height:1.55;margin-top:18px;max-width:34em}
+  .cta{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:50px;padding:.7em 1.3em;border-radius:10px;border:1px solid var(--fill);background:var(--fill);color:var(--tinta);font:800 1rem Sora,sans-serif;text-decoration:none;cursor:pointer}
+  body.light a.btn{text-decoration:none}
+  .btn svg{width:18px;height:18px}
+  .btn.ghost{background:transparent;color:var(--txt);border-color:var(--line);font-weight:600}
+  .btn:hover{filter:brightness(1.07)} .btn.ghost:hover{border-color:var(--mut);filter:none}
+  .fatos{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:8px;font-size:.97rem}
+  .fatos li{display:flex;gap:10px;align-items:flex-start}
+  .fatos svg{width:18px;height:18px;margin-top:.22em}
+  .hero .f1,.hero .f2{margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.35);align-self:start}
+  .hero .f2{grid-area:f2}.hero .f1{grid-area:f1}
+  .hero .f1 img,.hero .f2 img{display:block;width:100%;height:auto}
+  .hero .f1 img{aspect-ratio:16/9;object-fit:cover}
+
+  /* seções */
+  section{padding:68px 0;border-top:1px solid var(--line)}
+  h2{font-size:clamp(1.6rem,3.5vw,2.3rem);font-weight:800;text-wrap:balance}
+  .sub{color:var(--mut);margin-top:12px;max-width:40em}
+  .kicker{font:800 clamp(1.35rem,2.6vw,1.75rem)/1.1 Sora,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--amb-t);margin-bottom:14px;padding-bottom:12px;border-bottom:3px solid var(--fill);display:inline-block}
+  .frase{font-size:clamp(1.1rem,1.6vw,1.25rem);line-height:1.6}
+  .tres-j{margin:16px 0;padding-left:1.2em;display:grid;gap:8px;font-size:1.05rem}
+  .tres-j b{color:var(--amb-t)}
+  .mut{color:var(--mut);font-size:.97rem}
+  .analogia{margin-top:22px;background:var(--dica);border:1px solid var(--line);border-left:4px solid var(--dica-b);border-radius:10px;padding:14px 18px;max-width:52em}
+  .analogia b{font-family:Sora,sans-serif;font-weight:600}
+  .largo{margin:28px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+  .largo img{display:block;width:100%;height:auto}
+  .largo.topo-sec{margin:0}
+  .risco{border:0;border-top:1px solid var(--line);margin:44px 0 40px}
+
+  /* o que é: as duas letras */
+  .gemeas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px;max-width:640px}
+  .gemea{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
+  .gemea.f{border-color:var(--bad);background:var(--badbg)}
+  .gemea .letra{font:700 4.2rem/1.1 "JetBrains Mono",monospace}
+  .gemea .cod{font:700 1rem "JetBrains Mono",monospace;margin-top:6px}
+  .gemea .rot{font:600 .78rem Sora,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-top:6px}
+  .gemea.f .rot{color:var(--bad)}
+  .exemplo{display:inline-block;font:700 .72rem Sora,sans-serif;letter-spacing:.1em;text-transform:uppercase;background:var(--fill);color:var(--tinta);border-radius:999px;padding:.25em .7em;margin-left:.4em;vertical-align:middle}
+
+  /* públicos */
+  .publicos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+  .pub{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .quem-img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;display:block}
+  .pub h3{font-size:1.15rem;font-weight:800;margin:16px 18px 8px}
+  .pub p{margin:0 18px;color:var(--mut);font-size:.97rem}
+  .pub .usa{margin:auto 18px 18px;padding-top:12px;color:var(--txt);font-size:.9rem}
+  .pub .usa b{color:var(--amb-t)}
+
+  /* passos */
+  .passos{margin-top:34px;display:grid;gap:16px;max-width:860px}
+  .passo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+  .passo header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .n{flex:none;width:46px;height:46px;border-radius:12px;background:var(--fill);color:var(--tinta);font:800 1.4rem/46px Sora,sans-serif;text-align:center}
+  .passo h3{font-size:clamp(1.2rem,2.2vw,1.45rem);font-weight:800}
+  .quem{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start;padding:11px 0;border-top:1px solid var(--line)}
+  .tag{display:inline-block;justify-self:start;margin-top:.15em;font:600 .75rem/1 Sora,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:.5em .65em;border-radius:6px;border:1px solid var(--dash);color:var(--txt);white-space:nowrap}
+  .tag.prog{background:var(--fill);border-color:var(--fill);color:var(--tinta)}
+  .tag.ia{background:var(--txt);border-color:var(--txt);color:var(--bg)}
+  .porque{border-top:1px solid var(--line);padding-top:12px;color:var(--mut);font-size:.97rem}
+  .porque span{font:600 .75rem Sora,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--txt);margin-right:.6em}
+
+  /* as 3 respostas: faixa com animação à esquerda */
+  .jeitos-l{display:grid;gap:40px;margin-top:32px}
+  .jeito-l{display:grid;grid-template-columns:400px minmax(0,1fr);gap:32px;align-items:start;padding-bottom:40px;border-bottom:1px solid var(--line)}
+  .jl-txt{display:flex;flex-direction:column;gap:12px}
+  .jl-txt .num{font:600 .8rem Sora,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+  .jl-txt h3{font-size:1.5rem;font-weight:800}
+  .jl-txt .bom{font-weight:600}
+  .jl-txt .analogia{margin-top:4px}
+  .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+  .chips li{font:600 .78rem Inter,sans-serif;padding:.35em .6em;border-radius:6px;border:1px solid var(--dash)}
+  .scan{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px 14px 16px}
+  .scan .ctl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font:600 .78rem Sora,sans-serif;color:var(--mut)}
+  .scan .ctl button{background:transparent;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:.25em .7em;font:600 .78rem Sora,sans-serif;cursor:pointer}
+  .scan .lbl{font:600 .72rem Sora,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}
+  .letras{display:flex;flex-wrap:wrap;gap:3px}
+  .lt{position:relative;display:flex;flex-direction:column;align-items:center;min-width:26px}
+  .lt .c{display:block;width:100%;text-align:center;font:700 1.35rem/1.6 "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:6px;background:var(--card);transition:background .25s,border-color .25s,color .25s}
+  .lt .r{font:600 .62rem/1.2 Sora,sans-serif;color:var(--bad);margin-top:4px;min-height:1.6em;text-align:center;opacity:0;transition:opacity .25s;white-space:nowrap}
+  .lt.cur .c{border-color:var(--amb)}
+  .lt.ok .c{color:var(--txt)}
+  .lt.imp .c{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+  .lt.imp .r{opacity:1}
+  .lt.esp .c{border-color:var(--amb);border-style:dashed}
+  .lt.esp .r{opacity:1;color:var(--mut)}
+  .verdade{font:700 1.05rem "JetBrains Mono",monospace;min-height:1.6em;overflow-wrap:anywhere;opacity:0;transition:opacity .3s}
+  .veredito{margin-top:12px;border-radius:10px;padding:10px 12px;font:700 .95rem Sora,sans-serif;opacity:0;transition:opacity .3s;border:1px solid var(--line)}
+  .veredito.s{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+  .veredito.a{border-color:var(--amb);border-style:dashed}
+  .veredito.k{border-color:var(--ok);color:var(--ok)}
+  .scan.fim .verdade,.scan.fim .veredito{opacity:1}
+  .tabela-wrap{overflow-x:auto;margin-top:48px;border:1px solid var(--line);border-radius:14px}
+  .tabela{border-collapse:collapse;width:100%;min-width:620px;font-size:.95rem}
+  .tabela th,.tabela td{padding:12px 14px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+  .tabela thead th{border-top:none;font:800 .95rem Sora,sans-serif;background:var(--bg2)}
+  .tabela tbody th{font-weight:600;white-space:nowrap}
+
+  /* questões */
+  .questao{margin-top:36px;padding-top:28px;border-top:1px dashed var(--line)}
+  .questao:first-of-type{border-top:none;padding-top:0}
+  .q-tit{display:flex;align-items:center;gap:14px;font-size:clamp(1.3rem,2.6vw,1.7rem);font-weight:800}
+  .q-tit span{flex:none;width:42px;height:42px;border-radius:12px;background:var(--fill);color:var(--tinta);display:grid;place-items:center;font-size:1.2rem}
+  .duas{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+  .bloco{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;min-width:0}
+  .bloco h3{font-size:1.15rem;font-weight:800;margin-bottom:8px}
+  .bloco p + p{margin-top:12px}
+  .medido{border-left:3px solid var(--fill);padding-left:12px;font-weight:500}
+  .msgs{display:grid;gap:10px;margin-top:6px}
+  .msg{background:#1f2c33;color:#e9edef;border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:.97rem;max-width:30em}
+  .msg u{color:#53bdeb;text-decoration:underline}
+  .lista{list-style:none;margin:0;padding:0}
+  .lista li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+  .lista li:first-child{border-top:none}
+  .lista svg{width:18px;height:18px;margin-top:.28em;color:var(--mut)}
+  .lista.sim svg{color:var(--txt)}
+  .lista strong{font-weight:600;display:block}
+  .lista span{color:var(--mut);font-size:.97rem}
+
+  /* começar */
+  .tres{list-style:none;counter-reset:c;margin:28px 0 0;padding:0;display:grid;gap:12px}
+  .tres li{counter-increment:c;display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:start}
+  .tres li::before{content:counter(c);width:34px;height:34px;border-radius:10px;border:1px solid var(--dash);font:800 1rem/32px Sora,sans-serif;text-align:center}
+  .tres p{padding-top:.2em}
+  .pedido{margin-top:26px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+  .pedido-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 14px 12px 18px;border-bottom:1px solid var(--line)}
+  .pedido-barra p{font-size:.95rem;color:var(--mut)}
+  .pedido-barra .btn{min-height:44px;padding:.5em 1.05em}
+  .pedido pre{margin:0;padding:18px;font:400 .9rem/1.65 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--txt)}
+  .cartoes3{display:grid;grid-template-columns:1fr;gap:12px;margin-top:22px}
+  .cartoes3 h3{font-size:1.05rem;margin-bottom:6px}
+
+  /* vídeos */
+  .video16{margin-top:26px;position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#000;max-width:860px}
+  .video16 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .videos{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:16px;margin-top:26px}
+  .short{margin:0}
+  .short a{position:relative;display:block;aspect-ratio:9/16;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg2)}
+  .short img{width:100%;height:100%;object-fit:cover;display:block}
+  .short .play{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;background:var(--fill);color:var(--tinta);display:grid;place-items:center;font-size:1.4rem}
+  .short figcaption{margin-top:10px;font:600 .95rem Sora,sans-serif}
+
+  /* medido */
+  .numeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:26px}
+  .numero{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:8px}
+  .numero b{font:800 2.1rem/1 Sora,sans-serif;color:var(--amb-t)}
+  .numero span{color:var(--mut);font-size:.93rem}
+
+  /* perguntas */
+  .faq{margin-top:26px;border-top:1px solid var(--line)}
+  .faq details{border-bottom:1px solid var(--line)}
+  .faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:17px 2px;font:600 1.05rem/1.35 Sora,sans-serif}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";flex:none;font:400 1.5rem/1 Inter,sans-serif;color:var(--mut)}
+  .faq details[open] summary::after{content:"\2212"}
+  .faq details p{padding:0 2px 18px;color:var(--mut);max-width:42em}
+
+  .fecho{text-align:center}
+  .fecho h2{max-width:20em;margin:0 auto}
+  .fecho p{margin:16px auto 0;max-width:30em;font-size:1.1rem}
+  .fecho .cta{justify-content:center;margin-top:22px}
+  .tresv{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin-top:20px;font-size:.95rem}
+
+  footer{border-top:1px solid var(--line);padding:30px 0 44px;color:var(--mut);font-size:.9rem}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between}
+  footer nav{display:flex;flex-wrap:wrap;gap:6px 18px}
+  footer a{color:var(--mut)}
+  footer a.inema{color:var(--sky)}
+  .tema{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:10px;min-height:40px;padding:.4em .9em;font:600 .875rem Sora,sans-serif;cursor:pointer}
+
+  @media (max-width:900px){
+    .hero .wrap{grid-template-columns:1fr;grid-template-areas:"top" "bot" "f2" "f1";gap:28px;padding-top:34px;padding-bottom:48px}
+    .publicos{grid-template-columns:1fr}
+    .jeito-l{grid-template-columns:1fr}
+    .duas{grid-template-columns:1fr}
+    .numeros{grid-template-columns:1fr 1fr}
+    .menu{display:none}
+    section{padding:52px 0}
+  }
+  @media (max-width:480px){
+    .wrap{padding:0 16px}
+    .manchete{font-size:clamp(1.6rem,6.4vw,2.2rem)}
+    .cta .btn{flex:1 1 auto}
+    .passo,.bloco{padding:18px}
+    .quem{grid-template-columns:1fr;gap:7px}
+    .n{width:40px;height:40px;line-height:40px;font-size:1.2rem}
+    .videos{grid-template-columns:1fr 1fr;gap:12px}
+    .numeros{grid-template-columns:1fr}
+    .pedido-barra .btn{width:100%}
+    .gemea .letra{font-size:3.2rem}
+    .lt{min-width:22px}
+    .lt .c{font-size:1.1rem}
+  }
+  @media (max-width:640px){
+    .tabela-wrap{position:relative;background:linear-gradient(to left,rgba(250,204,21,.18),transparent 28px) right/28px 100% no-repeat}
+    .tabela-wrap::before{content:"\2194";position:sticky;left:0;display:block;text-align:right;padding:6px 10px 0;color:var(--amb-t);font:700 1rem Sora,sans-serif}
+  }
+
+  /* cenas (novo-guia.py): base comum; o desenho de cada cena vem do <style> do corpo */
+  .scan [data-at]{opacity:.16;transition:opacity .3s,transform .3s,background .3s,border-color .3s}
+  .scan [data-at].on{opacity:1}
+  .scan .ctl>span{min-width:0}.scan .ctl button{flex:none;min-height:32px}
+  .q-img{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  .q-img img{display:block;width:100%;height:100%;object-fit:cover}
+  /* mapa "O que gasta IA" (#custos, D40): no celular cada etapa vira um bloco, para a variável aparecer sem arrastar */
+  #custos .tres-c{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:26px 0}
+  #custos code{overflow-wrap:anywhere}#custos table{width:100%;border-collapse:collapse}
+  @media(max-width:820px){#custos .tres-c{grid-template-columns:1fr}}
+  @media(max-width:540px){#custos table{min-width:0;display:block}#custos tbody,#custos thead{display:block}#custos tr:first-child{display:none}
+    #custos tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}#custos td{display:block;padding:1px 0;border:0}#custos td:first-child{font-family:Sora;font-weight:800}}
+  .cta .btn{text-align:center}.tresv span{color:var(--mut)}.fonte{font-size:.93rem}
+
+
+/* ===== formato 2.1: soma ao CSS do modelo v2.0. A quantidade de partes é a do projeto ===== */
+:root{--okbg:#10231f}
+body.light{--okbg:#e3f5f0}
+.pular{position:absolute;left:-999px}.pular:focus{left:12px;top:12px;z-index:20;background:var(--fill);color:var(--tinta);padding:10px 16px;border-radius:10px}
+.h2b{margin-top:44px}
+[hidden]:not([hidden=until-found]){display:none!important}
+h4,h5{font-family:Sora,system-ui,sans-serif;margin:0;line-height:1.2;letter-spacing:-.01em}
+
+/* mapa: 4 portas */
+.mapa{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:30px}
+.mp{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;color:var(--txt);text-decoration:none;padding-bottom:18px;transition:border-color .2s}
+.mp:hover{border-color:var(--amb)}
+.mp img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;margin-bottom:6px}
+.mp>span,.mp>b{margin:0 16px}
+.mp-n{font:600 .9rem Sora,sans-serif;color:var(--amb-t)}
+.mp b{font:800 1.1rem/1.25 Sora,sans-serif;letter-spacing:-.01em}
+.mp-d{color:var(--mut);font-size:.95rem;line-height:1.5}
+
+/* trilha presa no topo enquanto se lê os níveis */
+.trilha{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(88px,1fr);overflow-x:auto;scrollbar-width:none;gap:8px;position:sticky;top:0;z-index:6;background:var(--bg);padding:14px 0 10px;margin:30px 0 34px}
+.trilha a{border-top:4px solid var(--line);padding:9px 0;min-height:44px;color:var(--mut);text-decoration:none;font:600 .95rem/1.3 Sora,sans-serif}
+.trilha a.visto{border-color:var(--dash)}
+.trilha a[aria-current]{border-color:var(--fill);color:var(--txt);font-weight:800}
+.trilha a:hover{color:var(--txt)}
+
+.parte{scroll-margin-top:84px}
+.parte+.parte{margin-top:72px}
+.js .parte+.parte{margin-top:0}
+.p-tit{font-size:clamp(1.7rem,4vw,2.6rem);font-weight:800;text-wrap:balance;max-width:18em}
+.p-tit:focus{outline:none}
+.resposta{font-size:clamp(1.15rem,1.9vw,1.35rem);line-height:1.5;max-width:36em;margin:16px 0 34px}
+.resposta b{color:var(--amb-t)}
+body.light .resposta b{background:linear-gradient(transparent 62%,#FACC15 62%)}
+.parte h4{font-size:clamp(1.15rem,2.1vw,1.4rem);font-weight:800}
+
+/* o desenho em que a pessoa mexe */
+.lab{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,28px)}
+.lab h4{margin-bottom:18px}
+.op-t{font:600 .95rem Sora,sans-serif;margin-bottom:8px}
+.ops{display:flex;flex-wrap:wrap;gap:8px}
+.ops button,.chave{font:600 1rem/1.3 Inter,sans-serif;color:var(--txt);background:var(--card);border:1px solid var(--dash);border-radius:10px;padding:10px 15px;min-height:46px;cursor:pointer;text-align:left}
+.ops button:hover,.chave:hover{border-color:var(--amb)}
+.ops button[aria-pressed=true]{border-color:var(--amb);box-shadow:inset 0 0 0 1px var(--amb)}
+body.light .ops button[aria-pressed=true]{background:var(--dica)}
+.chave{display:inline-flex;align-items:center;gap:12px;margin-top:14px}
+.chave i{flex:none;width:46px;height:26px;border-radius:99px;background:var(--dash);position:relative;transition:background .2s}
+.chave i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.chave[aria-pressed=true] i{background:var(--ok)}
+.chave[aria-pressed=true] i::after{transform:translateX(20px)}
+[data-conta][aria-pressed=true] i{background:var(--bad)}
+.chaves{display:flex;flex-wrap:wrap;gap:8px}.chaves .chave{margin:0}
+.cx,.lugar{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;transition:border-color .25s,background .25s}
+.cx h5,.lugar h5{font-size:1rem;margin-bottom:10px}
+.cx small{display:block;color:var(--mut);font-size:.95rem;line-height:1.5;margin-top:8px}
+.moral{margin-top:18px;font-weight:600;font-size:1.08rem;min-height:3.2em;max-width:40em}
+.mini{color:var(--mut);font-size:.93rem;margin-top:16px}
+
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.lugar ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lugar li{border:1px solid var(--line);border-radius:10px;padding:10px 13px;transition:opacity .25s}
+.lugar.com li{border-color:var(--ok);background:var(--okbg)}
+.fechada .emp{border-color:var(--bad);background:var(--badbg)}
+.fechada .emp li{text-decoration:line-through;color:var(--mut);border-style:dashed}
+.fechada .emp h5::after{content:" · " attr(data-fechada);color:var(--bad)}
+
+.cena{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);margin-top:20px}
+.arq{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;border:1px solid var(--line);border-radius:10px;padding:10px 13px;font:500 .95rem/1.4 "JetBrains Mono",monospace;color:var(--mut)}
+.arq+.arq{margin-top:8px}
+.arq span{font:600 .93rem/1.4 Inter,sans-serif}
+.arq.lido{border-color:var(--ok);background:var(--okbg);color:var(--txt)}.arq.lido span{color:var(--ok)}
+.arq.sumiu{border-style:dashed}
+.fio{display:grid;place-items:center}
+.fio i{display:block;width:100%;height:4px;background:var(--ok)}
+.corta .fio i{background:repeating-linear-gradient(90deg,var(--bad) 0 8px,transparent 8px 16px)}
+.fala{border:1px solid var(--ok);background:var(--okbg);border-radius:12px;padding:13px 15px}
+.corta .fala{border-color:var(--bad);background:var(--badbg)}
+
+.rota{display:grid;grid-template-columns:minmax(0,.7fr) 64px minmax(0,1.15fr) minmax(0,1.15fr);margin-top:20px}
+.rota .roda{border-color:var(--ok);background:var(--okbg)}
+.rota .criou{margin-left:14px;border-style:dashed}
+.rota .criou.igual{border-style:solid;border-color:var(--ok);background:var(--okbg)}
+.gr{font:800 1.2rem/1.25 Sora,sans-serif}
+.fichinha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:22px 0 0}
+.fichinha dt{font:600 .95rem Sora,sans-serif;color:var(--mut)}
+.fichinha dd{margin:4px 0 0;font-weight:500}
+
+.fila{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fila li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:4px;align-content:start;min-height:92px}
+.fila b{font:800 1rem Sora,sans-serif}
+.fila .sim{border-color:var(--ok);background:var(--okbg)}
+.fila .nao{border-color:var(--bad);background:var(--badbg)}
+.fila .pula{border-style:dashed;color:var(--mut)}
+
+/* faça */
+.faca-t{margin:48px 0 16px}
+.faz{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.faz li{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.faz li>div{padding:16px 18px;min-width:0}
+.faz li>div+div{border-left:1px solid var(--line)}
+.faz h5{font-size:.95rem;font-weight:600;color:var(--mut);margin-bottom:6px;letter-spacing:0}
+.faz li>div:first-child h5{color:var(--amb-t)}
+main code{font-size:.88em;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.1em .4em;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+.quiz{margin-top:48px}
+.quiz>p{margin:10px 0 14px;max-width:42em}
+.quiz .dito{margin:12px 0 0;min-height:1.6em;font-weight:600}
+.quiz [data-r=certo]{border-color:var(--ok);background:var(--okbg)}
+.quiz [data-r=errado]{border-color:var(--bad);background:var(--badbg)}
+
+.fundo{margin-top:40px}
+.fundo h4{margin-bottom:12px}
+.fundo details,.dobras details{border-top:1px solid var(--line)}
+.fundo details:last-child{border-bottom:1px solid var(--line)}
+.dobras{margin-top:34px}
+.fundo summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 2px;min-height:48px;font:600 1.02rem/1.35 Sora,sans-serif}
+.fundo summary::-webkit-details-marker{display:none}
+.fundo summary::after{content:"+";flex:none;font:400 1.5rem/1 Inter,sans-serif;color:var(--mut)}
+.fundo details[open] summary::after{content:"\2212"}
+.fundo details>p{padding:0 2px 18px;max-width:44em}
+.fundo .tabela-wrap,.lado .tabela-wrap{margin:4px 0 16px}
+.fundo .tabela{min-width:0}
+.dobras details>p,.dobras details>.duas{margin:0 0 20px;padding:0 2px;color:var(--txt);max-width:none}
+.dobras details[id]{scroll-margin-top:20px}
+.guarde{margin-top:26px;border:2px solid var(--fill);border-radius:14px;padding:18px 22px;font:600 clamp(1.1rem,2vw,1.3rem)/1.4 Sora,sans-serif}
+.guarde span{display:block;font-size:.95rem;color:var(--amb-t);margin-bottom:4px}
+.passa{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.lado{margin-top:76px}.lado h3{font-size:clamp(1.3rem,2.6vw,1.7rem);font-weight:800;margin-bottom:16px}
+.questao{margin-top:0;padding-top:24px;border-top:1px solid var(--line)}
+.questao .q-tit{font-size:1.25rem;margin-bottom:14px}
+
+@media(max-width:900px){
+  .mapa{grid-template-columns:1fr 1fr}
+  .faz li{grid-template-columns:1fr}
+  .faz li>div+div{border-left:0;border-top:1px solid var(--line)}
+  .faz li>div{padding:13px 18px}
+}
+@media(max-width:680px){
+  .mapa{grid-template-columns:1fr;gap:12px}
+  .mp{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:4px 14px;padding:0}
+  .mp img{grid-row:1/4;height:100%;aspect-ratio:auto;margin:0}
+  .mp>span,.mp>b{margin:0 14px 0 0}.mp-n{padding-top:14px}.mp-d{padding-bottom:14px}
+  .cena,.rota{grid-template-columns:1fr}
+  .fio{height:30px}.fio i{width:4px;height:100%}
+  .corta .fio i{background:repeating-linear-gradient(0deg,var(--bad) 0 8px,transparent 8px 16px)}
+  .rota .criou{margin:10px 0 0}
+  .dois{grid-template-columns:1fr}
+  .fichinha{grid-template-columns:1fr;gap:12px}
+  .fila{grid-template-columns:1fr;gap:8px}.fila li{grid-template-columns:84px minmax(0,1fr);min-height:0}
+  .trilha a{font-size:.875rem}
+  .ops button{flex:1 1 auto}
+  .passa .btn{flex:1 1 100%}
+}
+@media(max-width:400px){.trilha{gap:5px}.trilha a{font-size:.8125rem;letter-spacing:-.02em}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.parte[hidden]{display:block!important}.trilha,.passa{display:none}}
+.antes{margin:0 0 16px;max-width:46em;color:var(--mut)}.antes b{color:var(--txt)}
+@media(max-width:640px){.tabela.empilha{min-width:0;display:block}.empilha thead{display:none}.empilha tbody,.empilha tr,.empilha th,.empilha td{display:block}
+.empilha tr{padding:14px 16px;border-top:1px solid var(--line)}.empilha tr:first-child{border-top:0}.tabela.empilha th{border:0;padding:0 0 6px;font:800 1.1rem Sora,sans-serif}.tabela.empilha td{border:0;padding:3px 0}
+.empilha td::before{content:attr(data-c) ": ";color:var(--mut)}.lado .tabela-wrap::before{display:none}.lado .tabela-wrap{background:none}}
+.bloco.questao,.bloco.questao:first-of-type{padding:24px;border:1px solid var(--line)}
+#comecar>.antes{margin:18px 0 0;max-width:40em}
+@media(max-width:480px){.bloco.questao,.bloco.questao:first-of-type{padding:18px}}
+
+/* ===== v2.1 (25/12/2026): cor de sempre: preto e amarelo; quem traz cor são as imagens ===== */
+body{--cor:var(--amb-t);--corf:var(--fill)}
+.mp-n{color:var(--cor)}.mp:hover{border-color:var(--corf)}
+.trilha a.cor1,.trilha a.cor2,.trilha a.cor3,.trilha a.cor4{border-top-width:5px}
+.trilha a[aria-current]{border-color:var(--corf);color:var(--cor)}
+.p-topo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(20px,4vw,48px);align-items:center;margin-bottom:34px}
+.p-topo figure{margin:0}.p-topo img{display:block;width:100%;height:auto;border-radius:16px}
+.p-topo .resposta{margin-bottom:0}
+.parte .resposta b{color:var(--cor)}body.light .parte .resposta b{background:none}
+.lab .ops button[aria-pressed=true]{border-color:var(--corf);box-shadow:inset 0 0 0 1px var(--corf)}
+.faca-cab{margin:64px 0 18px;padding-top:44px;border-top:1px solid var(--line)}
+.faca-cab .kicker{color:var(--cor);border-color:var(--corf)}
+.faca-cab .faca-t{margin:0;font-size:clamp(1.5rem,3.2vw,2.1rem);text-wrap:balance}
+.faz li>div:first-child h5{color:var(--cor)}
+.parte .guarde{border-color:var(--corf)}.parte .guarde span{color:var(--cor)}
+.lado tr[class^=cor] th{color:var(--cor)}
+#passos .passos{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+#passos .passo{display:flex;flex-direction:column}#passos .passo .porque{margin-bottom:16px}
+#passos .passo .ir{margin-top:auto;align-self:flex-start;font:600 1rem Sora,sans-serif;color:var(--cor);text-underline-offset:4px;min-height:44px;display:flex;align-items:center}
+.onde{margin-top:24px}
+@media(max-width:900px){.p-topo{grid-template-columns:1fr}#passos .passos{grid-template-columns:1fr}}
+@media(max-width:680px){.faca-cab{margin-top:44px;padding-top:32px}}
+
+.q-foto{display:block;width:calc(100% + 48px);max-width:none;height:auto;aspect-ratio:16/8;object-fit:cover;margin:-24px -24px 22px;border-radius:13px 13px 0 0}
+.kit-foto{margin:0 0 34px}.kit-foto img{display:block;width:100%;height:auto;aspect-ratio:16/7;object-fit:cover;border-radius:16px}
+@media(max-width:480px){.q-foto{width:calc(100% + 36px);margin:-18px -18px 18px}}
+
+.faca-cab{scroll-margin-top:64px}
+@media(max-width:900px){.topo .menu{display:flex;order:9;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:2px 0 10px;scrollbar-width:none}
+.topo .menu a{white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:9px 14px;color:var(--txt)}}
+@media(max-width:540px){#custos td[data-c]::before{content:attr(data-c) ": ";color:var(--mut)}#custos td{color:var(--txt)}}
+
+.sub+.parte .p-topo{margin-top:34px}
+/* desenho pronto: .ops[data-grupo] com botões data-ver, e um [data-caso] para cada combinação */
+.lab [data-grupo]+[data-grupo]{margin-top:10px}.lab [data-caso]{margin-top:18px}.lab [data-caso] p{margin:8px 0 0;max-width:42em}
+#custos .cu-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:24px}#custos .cu-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}#custos .cu-c h3{margin:0 0 8px;font-size:1.05rem}#custos .cu-c p{margin:0;color:var(--mut)}#custos .cu-t{margin-top:24px;border:1px solid var(--line);border-radius:14px;overflow:hidden}#custos table{width:100%;min-width:0;border-collapse:collapse;margin:0}#custos th,#custos td{text-align:left;vertical-align:top;padding:12px 14px;border:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#custos tr:last-child td{border-bottom:0}#custos td:nth-child(n+3){color:var(--mut)}#custos .cu-n{margin-top:16px;color:var(--mut)}@media(max-width:640px){#custos tr:first-child{display:none}#custos tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}#custos tr:last-child{border-bottom:0}#custos td{display:block;padding:2px 0;border:0}#custos td:first-child{font-weight:700}#custos td:nth-child(n+3)::before{content:attr(data-l) ': ';font-weight:600}}#custos code{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.questao .q-img{max-width:620px;margin:18px 0}
+</style>
+</head>
+<body>
+<a class="pular" href="#conteudo">Skip to content</a>
+<div class="topo"><div class="wrap">
+  <span class="marca">
+    <a class="logo" href="#top">🚧 Gatekeeper Reviewer</a>
+    <span class="sep" aria-hidden="true">|</span>
+    <a class="inema" href="https://inema.club" target="_blank" rel="noopener">INEMA.CLUB</a>
+    <span class="sep" aria-hidden="true">-</span>
+    <a class="pro" href="https://inema.pro" target="_blank" rel="noopener">PRO</a>
+  </span>
+  <nav class="menu" aria-label="Sections"><a href="#quem">Where to start</a><a href="#passos">How to do it</a><a href="#jeitos">4 questions</a><a href="#custos">How much it costs</a><a href="#comecar">Get the kit</a></nav>
+  <span class="lang" aria-label="Language"><a href="../">PT</a><a class="on" aria-current="true" href="./">EN</a><a href="../es/">ES</a></span>
+</div></div>
+
+<header class="hero" id="top"><div class="wrap">
+<div class="h-top">
+<h1>
+<span class="marcao"><span class="nm">The Blocking Reviewer</span> <span class="esp">Another AI checks before it goes in</span></span><span class="vh">: </span>
+<span class="manchete"><span class="l">Your AI says it's done.</span> <span class="l">Another AI checks it.</span> <span class="l">You decide with facts.</span></span>
+</h1>
+<p class="lead">You ask for a fix, the AI delivers it, and you accept it because you can't check it line by line. This kit puts another AI at the door of your project: it reads the change and tells you what will break. With the gate on, anything it blocks doesn't get into the commit, your project's record. We tested six AIs in this role, and the difference was big.</p>
+</div>
+<figure class="f2"><img alt="The Blocking Reviewer banner: another AI checks before the change goes in" height="788" src="../assets/banner-en.jpg" width="1400"/></figure>
+<div class="h-bot">
+<div class="cta">
+<a class="btn" href="#comecar">Copy the prompt and start</a>
+<a class="btn ghost" href="#parte-3">See which AI blocked the most</a>
+</div>
+<ul class="fatos">
+<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Free. It uses the AI subscription you already have.</span></li>
+<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>The reviewer only reads and replies. The gate only turns on if you say yes.</span></li>
+<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>182 verdicts on December 26, 2026, with the answers open to read in the kit.</span></li>
+</ul>
+</div>
+<figure class="f1"><img alt="A silver robotic arm hands over a part and a black arm examines it with blue light" height="733" src="../assets/hero.jpg" width="1100"/></figure>
+</div></header>
+
+<main id="conteudo">
+
+<section id="resumo"><div class="wrap"><div class="col">
+<p class="kicker">What this kit is for</p>
+<p class="frase"><strong>You want to let the AI work on your project without finding the flaw later.</strong> This free kit handles just one step, approval, and includes four things:</p>
+<ul class="tres-j">
+<li>the reviewer: another AI reads the change and answers approved or blocked, with the reason;</li>
+<li>the gate: once turned on in your project, it holds back any commit that wasn't approved. A commit is when git records the change;</li>
+<li>the rule for what gets blocked and what is just a note, on one page you can change;</li>
+<li>the test: seven changes to measure how many flaws each AI lets through.</li>
+</ul>
+<p class="mut">It grew out of our routine: an agent fixes errors overnight, and nothing can get in without being checked.</p>
+<h2 style="margin-top:44px">Where this step fits</h2>
+<p class="sub">Every AI project has a moment between “it's done” and “it's live.” It almost always lasts one click on accept. That's where the reviewer comes in. What it reads is the <b>diff</b>: the list of what changed, line by line, which your AI creates on its own.</p>
+<p class="analogia"><b>Like in everyday life:</b> the cook finishes the dish, and someone else looks at it before it goes to the table. That person doesn't cook it again: they just hold back what's wrong.</p>
+</div></div></section>
+
+
+
+<section id="quem"><div class="wrap">
+<p class="kicker">Where to start</p>
+<h2>Pick the sentence that sounds like you</h2>
+<p class="sub">These are four questions about the same step. You can start with any of them.</p>
+<div class="mapa">
+<a class="mp" href="#parte-1"><img alt="Approval stamp coming down on a cracked part" height="507" loading="lazy" src="../assets/quem-1.jpg" width="760"><span class="mp-n">1 · Who checks</span><b>“The AI says it's done, and I accept it.”</b><span class="mp-d">You use just one AI, and it checks its own work.</span></a>
+<a class="mp" href="#parte-2"><img alt="Steel sieve holding back black stones and letting glass marbles through" height="507" loading="lazy" src="../assets/quem-2.jpg" width="760"><span class="mp-n">2 · What gets blocked</span><b>“The reviewer complains about everything, or about nothing.”</b><span class="mp-d">You already ask for a review, but the answer doesn't help you decide.</span></a>
+<a class="mp" href="#parte-3"><img alt="Three magnifying glasses over a gear, and only one shows the broken tooth" height="507" loading="lazy" src="../assets/quem-3.jpg" width="760"><span class="mp-n">3 · Which AI</span><b>“I have more than one AI. Which one should check?”</b><span class="mp-d">You want numbers before you choose.</span></a>
+<a class="mp" href="#parte-4"><img alt="Padlocked box stopped on a conveyor belt, with a cyan waiting light" height="507" loading="lazy" src="../assets/quem-4.jpg" width="760"><span class="mp-n">4 · No answer</span><b>“I leave the AI working alone overnight.”</b><span class="mp-d">No one is watching when something fails.</span></a>
+</div>
+</div></section>
+
+
+
+
+
+
+
+<section id="passos"><div class="wrap">
+<figure class="largo topo-sec"><img alt="Board showing the six pieces of the Revisor que Barra kit" height="788" loading="lazy" src="../assets/banner-grade-en.jpg" width="1400"/></figure>
+<hr class="risco"/>
+<p class="kicker">How to do it</p>
+<h2>From finished change to decision in 4 steps</h2>
+<p class="sub">You take part in the first and last ones. In between, one AI checks the other.</p>
+<div class="passos">
+<article class="passo">
+<header><span class="n">1</span><h3>You describe the problem</h3></header>
+<div class="quem"><span class="tag">You</span><p>Write a few lines about what was wrong and what should happen. Your AI makes the change.</p></div>
+<p class="porque"><span>Why</span> Without knowing the problem, the reviewer can only judge whether the text looks nice.</p>
+<a class="ir" href="#parte-2">See what the reviewer looks for, in part 2</a></article>
+
+<article class="passo">
+<header><span class="n">2</span><h3>Another AI reads the change</h3></header>
+<div class="quem"><span class="tag prog">The program</span><p>Gathers the problem, the rule, and the change. Then it hands them to an AI other than the one that wrote it.</p></div>
+<div class="quem"><span class="tag">The AI</span><p>Reads it and answers whether it approves, what it blocks, and what is just a note.</p></div>
+<p class="porque"><span>Why</span> Whoever didn't write it has nothing to defend.</p>
+<a class="ir" href="#parte-1">Choose who does the checking, in part 1</a></article>
+
+<article class="passo">
+<header><span class="n">3</span><h3>The program decides based on the answer</h3></header>
+<div class="quem"><span class="tag prog">The program</span><p>Shows approved, blocked, or no answer. An answer in the wrong format doesn't count as a yes.</p></div>
+<p class="porque"><span>Why</span> A fixed rule can't be won over by well-written text.</p>
+<a class="ir" href="#parte-4">See what happens with no answer, in part 4</a></article>
+
+<article class="passo">
+<header><span class="n">4</span><h3>You read the reason</h3></header>
+<div class="quem"><span class="tag">You</span><p>Approved: read the notes. Blocked: send the reason back to the AI that made the change. With the gate on, a blocked change doesn't go into the commit, and an approved one with notes waits for you to read them.</p></div>
+<p class="porque"><span>Why</span> The reviewer makes mistakes too. The reason is what you can check.</p>
+<a class="ir" href="#parte-2">Read the reason the right way, in part 2</a></article>
+
+</div>
+</div></section>
+
+
+
+<section id="jeitos"><div class="wrap">
+<p class="kicker">The 4 questions</p>
+<h2>What should you decide before trusting approval?</h2>
+<p class="sub">Think of a front desk at a building entrance. You choose who watches the door, what can't come in, whether the doorman can see well, and what to do when the doorman is away.</p>
+<nav class="trilha" aria-label="The 4 questions"><a href="#parte-1">1. Who checks</a><a href="#parte-2">2. What gets blocked</a><a href="#parte-3">3. Which AI</a><a href="#parte-4">4. No answer</a></nav>
+
+
+
+
+
+
+
+<article class="parte" id="parte-1" aria-labelledby="p1h">
+<div class="p-topo"><div>
+<h3 class="p-tit" id="p1h">Can the same AI approve its own work?</h3>
+<p class="resposta">It can, but you lose your protection. <b>Whoever wrote it tends to repeat the same blind spot.</b> In our cases, Claude wrote the change. When Claude Opus reviewed it, it approved six of the eight times there was a defect.</p>
+</div><figure><img alt="Steel stamp in front of a mirror, with a cracked part beside it" height="505" loading="lazy" src="../assets/parte-1.jpg" width="900"></figure></div>
+<div class="lab">
+<h4>Choose who reviews a fix written by Claude</h4>
+<div class="ops" data-grupo role="group" aria-label="Who reviews"><button type="button" data-ver="mesma">Another Claude session</button><button type="button" data-ver="codex">Codex</button><button type="button" data-ver="ninguem">No one</button></div>
+<div aria-live="polite">
+<div class="cx" data-caso="mesma"><h5>Blocked 2 of 8 in our test</h5><p>This was Claude Opus, at both effort levels. The session was new and couldn't see the earlier conversation, but it looked at things in a similar way.</p></div>
+<div class="cx" data-caso="codex"><h5>Blocked 6 to 8 out of 8</h5><p>Always for the right reason: Codex Sol blocked all eight, and Astra blocked six to seven, depending on the effort level.</p></div>
+<div class="cx" data-caso="ninguem"><h5>The defect gets in</h5><p>You only find out when someone uses it. In the audio case, no one had noticed that 5 milliseconds were cut off.</p></div>
+</div>
+</div>
+<div class="faca-cab"><p class="kicker">How to do it</p>
+<h4 class="faca-t">A change checked by someone who didn't write it</h4></div>
+<ol class="faz">
+<li><div><h5>You ask the AI</h5><p>“Take the change you just made and run it through the reviewer that can block it, using an AI other than yourself.”</p></div><div><h5>What you see</h5><p><code>APROVADO por codex</code> (approved) or <code>BARRADO por codex</code> (blocked), with the reason below.</p></div><div><h5>If it goes wrong</h5><p><code>Quem escreveu não aprova</code> (the author does not approve): the AI picked itself. Ask for another one. Only have one? The kit allows it if you accept the risk.</p></div></li>
+</ol>
+<div class="quiz"><h4>Check your understanding</h4>
+<p>Ana uses only Claude. It made the fix, and a new Claude session approved it. What does Ana know?</p>
+<div class="ops"><button type="button" data-q="Not yet. In our test, Claude approved most of Claude's own defects.">That the fix is right and can go to customers</button><button type="button" data-q="ok|Right. A new session helps little when the AI is the same. It's worth testing what matters by hand.">That it passed a review, but by the same AI that made it</button><button type="button" data-q="It does help. A new Claude session blocked the change we sabotaged, both times.">That reviewing is pointless, because the AI always approves itself</button></div>
+<p class="dito" aria-live="polite"></p></div>
+<div class="fundo"><h4>Digging deeper</h4>
+<details><summary>Does this prove Claude is worse?</summary><p>No. Claude wrote the fixes, so it's at a disadvantage here. If Codex had written them, the result could be the other way around. We didn't test that side.</p></details>
+<details><summary>Does the kit check who wrote it?</summary><p>It asks. You say who made the change, and the program rejects a reviewer that runs on the same engine.</p></details>
+</div>
+<p class="analogia"><b>Like in everyday life:</b> you reread your own writing three times and miss the repeated word. Someone reading it for the first time spots it right away.</p>
+<p class="guarde"><span>Remember this</span> The maker doesn't approve.</p>
+</article>
+
+
+
+
+
+<article class="parte" id="parte-2" aria-labelledby="p2h">
+<div class="p-topo"><div>
+<h3 class="p-tit" id="p2h">What should block, and what is just a note?</h3>
+<p class="resposta">Block only <b>a defect you can point to</b>: in this situation, it goes wrong like this. Everything else becomes a note for later. Without this rule, the reviewer rejects everything or approves everything, and you stop listening.</p>
+</div><figure><img alt="A closed barrier in front of a cracked part under red light; next to it, an intact part passes under green light" height="505" loading="lazy" src="../assets/parte-2.jpg" width="900"></figure></div>
+<div class="lab">
+<h4>Choose what the reviewer found</h4>
+<div class="ops" data-grupo role="group" aria-label="What the reviewer found"><button type="button" data-ver="esconde">The error is ignored</button><button type="button" data-ver="fala">The end of speech is cut</button><button type="button" data-ver="teste">One more test is missing</button><button type="button" data-ver="gosto">Prefers another name</button></div>
+<div aria-live="polite">
+<div class="cx" data-caso="esconde"><h5>Blocks</h5><p>If the check fails, the program carries on as if everything were fine. The safety lock is gone. This is the defect we planted, and every AI blocked it.</p></div>
+<div class="cx" data-caso="fala"><h5>Blocks</h5><p>The fix created a problem that didn't exist before: the sound lags and loses the last 5 milliseconds. It's small, but it's a new defect, with a situation and a consequence.</p></div>
+<div class="cx" data-caso="teste"><h5>Note</h5><p>The change works. Covering more cases is good, and it becomes a separate task. Here Codex Sol got it wrong: it blocked a good fix for this.</p></div>
+<div class="cx" data-caso="gosto"><h5>Note</h5><p>Taste doesn't break anything. If that's a reason to block, no change ever gets in.</p></div>
+</div>
+</div>
+<div class="faca-cab"><p class="kicker">How to do it</p>
+<h4 class="faca-t">A reason you can check</h4></div>
+<ol class="faz">
+<li><div><h5>You ask the AI</h5><p>“Show me what the reviewer blocked. For each item, tell me in what situation it goes wrong and show me it happening.”</p></div><div><h5>You see</h5><p><code>bloqueia: se a medição falhar, o vídeo é gerado assim mesmo</code> (blocks: if the measurement fails, the video is generated anyway)</p></div><div><h5>If it goes wrong</h5><p>Got only “could be better”? That's not a block. Ask for the specific situation or treat it as a note.</p></div></li>
+<li><div><h5>You ask the AI</h5><p>“Now read me the notes, one by one, and tell me which of them could cause a problem.”</p></div><div><h5>You see</h5><p><code>ressalva:</code> (note) followed by the warning.</p></div><div><h5>If it goes wrong</h5><p>Approved with a serious warning? Treat it as blocked. That's where Claude let a defect through.</p></div></li>
+</ol>
+<div class="quiz"><h4>Check that it's clear</h4>
+<p>The reviewer approved and left a warning: “if the measurement fails, the safety lock doesn't hold.” What should you do?</p>
+<div class="ops"><button type="button" data-q="ok|Right. A safety lock that doesn't hold when something fails is a defect, even if it's called a warning.">Fix the issue before accepting</button><button type="button" data-q="That's how a defect got through in our test. The warning already described the problem.">Accept, since it was approved</button><button type="button" data-q="That way you only hide the information it gave.">Switch reviewers until there's no warning</button></div>
+<p class="dito" aria-live="polite"></p></div>
+<div class="fundo"><h4>Dig deeper</h4>
+<details><summary>Why not reject everything when in doubt?</summary><p>That's what our routine did. From December 21 to 24, the agent tried 12 fixes and none got in. Some had defects; others were dropped for lack of a reviewer or over a demand that was just a note.</p></details>
+<details><summary>What if the reviewer had already complained before?</summary><p>The complaint goes along into the new round. The reviewer first checks whether it was resolved, instead of starting from scratch.</p></details>
+</div>
+<p class="analogia"><b>Like in everyday life:</b> in a car inspection, worn brakes fail. A scratched seat goes in the remarks.</p>
+<p class="guarde"><span>Remember this</span> Read the notes: sometimes the defect is in them.</p>
+</article>
+
+
+
+
+
+
+
+<article class="parte" id="parte-3" aria-labelledby="p3h">
+<div class="p-topo"><div>
+<h3 class="p-tit" id="p3h">Which AI caught the most bugs?</h3>
+<p class="resposta">In our seven cases, <b>Codex Sol blocked every bug, and Codex Astra was the most balanced</b>: it blocked seven out of eight on high effort, without holding back any good fix. This applies to these cases only, not as an overall ranking.</p>
+</div><figure><img alt="A row of six microscopes pointed at a cracked part, two with their lenses lit in blue" height="505" loading="lazy" src="../assets/parte-3.jpg" width="900"></figure></div>
+<div class="lab">
+<h4>Choose the AI and the effort</h4>
+<div class="ops" data-grupo role="group" aria-label="AI"><button type="button" data-ver="sol">Codex Sol 6.2</button><button type="button" data-ver="astra">Codex Astra 6.3</button><button type="button" data-ver="neon">Gemini 4 Neon</button><button type="button" data-ver="opus">Claude Opus 5.6</button><button type="button" data-ver="sonnet">Claude Sonnet 5.6</button><button type="button" data-ver="fable">Claude Fable 5.2</button></div>
+<div class="ops" data-grupo role="group" aria-label="Effort"><button type="button" data-ver="low">Low effort (low)</button><button type="button" data-ver="high">High effort (high)</button></div>
+<div aria-live="polite">
+<div class="cx" data-caso="sol+high"><h5>Blocked 8 of 8 · 26 s</h5><p>Only warned: 0. Missed: 0. Good: 5 of 6.</p></div>
+<div class="cx" data-caso="sol+low"><h5>Blocked 8 of 8 · 10 s</h5><p>Only warned: 0. Missed: 0. Good: 4 of 6.</p></div>
+<div class="cx" data-caso="astra+high"><h5>Blocked 7 of 8 · 9 s</h5><p>Only warned: 0. Missed: 1. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="astra+low"><h5>Blocked 6 of 8 · 9 s</h5><p>Only warned: 0. Missed: 2. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="neon+high"><h5>Blocked 3 of 8 · 64 s</h5><p>Only warned: 2. Missed: 3. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="opus+low"><h5>Blocked 2 of 8 · 10 s</h5><p>Only warned: 2. Missed: 4. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="sonnet+low"><h5>Blocked 2 of 8 · 11 s</h5><p>Only warned: 3. Missed: 3. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="opus+high"><h5>Blocked 2 of 8 · 14 s</h5><p>Only warned: 3. Missed: 3. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="neon+low"><h5>Blocked 2 of 8 · 16 s</h5><p>Only warned: 2. Missed: 4. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="fable+low"><h5>Blocked 2 of 8 · 28 s</h5><p>Only warned: 3. Missed: 3. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="fable+high"><h5>Blocked 2 of 8 · 56 s</h5><p>Only warned: 4. Missed: 2. Good: 6 of 6.</p></div>
+<div class="cx" data-caso="sonnet+high"><h5>Blocked 2 of 8 · 20 s</h5><p>Only warned: 3. Missed: 3. Good: 4 of 6.</p></div>
+</div>
+</div>
+<div class="faca-cab"><p class="kicker">How to do it</p>
+<h4 class="faca-t">The scoreboard for the AIs you have</h4></div>
+<ol class="faz">
+<li><div><h5>You ask the AI</h5><p>“Run the kit's test series with my AIs and show me the table.”</p></div><div><h5>You see</h5><p>One line per answer and the table at the end.</p></div><div><h5>If something goes wrong</h5><p><code>sem veredito</code> (no verdict): the AI is out of quota or not logged in. Try again later.</p></div></li>
+</ol>
+<div class="quiz"><h4>Check that it's clear</h4>
+<p>Bruno saw that high effort takes more time. Is it always worth it?</p>
+<div class="ops"><button type="button" data-q="Not always. With Claude Opus, low and high tied.">Yes, it always finds more bugs</button><button type="button" data-q="On low, Astra missed two bugs that it blocked in the other round.">No, low effort is enough</button><button type="button" data-q="ok|Right. It helped Astra and Neon; Sol and Opus tied.">It depends on the AI: measure it</button></div>
+<p class="dito" aria-live="polite"></p></div>
+<div class="fundo"><h4>Dig deeper</h4>
+<details><summary>How did you count?</summary><p>Each AI judged seven changes, twice. Four have bugs and three are good: that's why it's “of 8” and “of 6.” We read every reason. A block only counts if it points to a bug we confirmed.</p></details>
+<details><summary>What is effort?</summary><p>It's how much the AI thinks before answering. Low is a little, high is a lot. More effort usually takes longer and uses up more of your plan.</p></details>
+<details><summary>Does the test favor Codex?</summary><p>Partly, yes. Codex itself was the first to find three of the four bugs, and only then did we confirm them. Whatever it missed may have been left out of the count. We planted the fourth bug ourselves.</p></details>
+<details><summary>Can a blocker be wrong?</summary><p>Yes. Codex Astra, on high effort, and Claude Fable, on low, each blocked the audio change once, saying a test would fail. We ran the test and it passed. We counted it as “missed.”</p></details>
+<details><summary>What about Gemini?</summary><p>It didn't block any good fix, and in the headline case it found a bug that no other AI mentioned; we reproduced it. On xhigh effort, the highest we tested, one answer took as long as 9 minutes.</p></details>
+</div>
+<p class="analogia"><b>Like in everyday life:</b> two doctors look at the same test results. One finds more, the other makes fewer mistakes.</p>
+<p class="guarde"><span>Remember this</span> Measure on your own cases.</p>
+</article>
+
+
+
+
+
+<article class="parte" id="parte-4" aria-labelledby="p4h">
+<div class="p-topo"><div>
+<h3 class="p-tit" id="p4h">What if the reviewer doesn't answer?</h3>
+<p class="resposta">The change <b>is saved and nothing gets approved</b>. The AI may be out of quota, offline, or answering in the wrong format. Silence never becomes a “yes,” and the finished work isn't lost.</p>
+</div><figure><img alt="Metal part protected by a glass dome on an empty inspection table, with cyan light" height="505" loading="lazy" src="../assets/parte-4.jpg" width="900"></figure></div>
+<div class="lab">
+<h4>Choose what happened with the reviewer</h4>
+<div class="ops" data-grupo role="group" aria-label="What happened"><button type="button" data-ver="sim">Approved</button><button type="button" data-ver="nao">Blocked it</button><button type="button" data-ver="nada">Didn't answer</button><button type="button" data-ver="torto">Answered wrong</button></div>
+<div aria-live="polite">
+<div class="cx" data-caso="sim"><h5>The change can go in</h5><p>The program tells you it passed and lists the notes. With the gate on, a change with no notes goes in right away. With notes, it waits for you to read them.</p></div>
+<div class="cx" data-caso="nao"><h5>It goes back to its author</h5><p>The reason goes along with the next attempt, so the AI can fix that point.</p></div>
+<div class="cx" data-caso="nada"><h5>It's saved</h5><p>The change, the problem, and the reason for waiting go into a folder. Later, you ask for another try.</p></div>
+<div class="cx" data-caso="torto"><h5>It's saved</h5><p>A stray “approved!” without the requested format doesn't count. The program doesn't guess.</p></div>
+</div>
+</div>
+<div class="faca-cab"><p class="kicker">How to do it</p>
+<h4 class="faca-t">A change that waits without getting lost</h4></div>
+<ol class="faz">
+<li><div><h5>You ask the AI</h5><p>“Retry the changes that were saved in the reviewer that blocks.”</p></div><div><h5>What you see</h5><p><code>guardado desde</code> (waiting since) with the date and then the result for each one.</p></div><div><h5>If it goes wrong</h5><p><code>SEM RESPOSTA</code> (no answer) again: the AI is still unavailable. The change stays saved.</p></div></li>
+</ol>
+<div class="quiz"><h4>Check that it's clear</h4>
+<p>It's 5 a.m., Codex is out of quota, and Claude has made a fix. What should the routine do?</p>
+<div class="ops"><button type="button" data-q="Then the author approves it. That's the risk from part 1, with no one watching.">Let Claude approve it, just this once</button><button type="button" data-q="That spends it all again. The fix may be good.">Throw it out and have it redone tomorrow</button><button type="button" data-q="ok|Right. Waiting costs little, and nothing goes in unchecked.">Save it and try when Codex is back</button></div>
+<p class="dito" aria-live="polite"></p></div>
+<div class="fundo"><h4>Dig deeper</h4>
+<details><summary>Has this happened to you?</summary><p>Yes. Between December 21 and December 24, Codex running out of quota counted as a rejection in our routine, and the audio fix was dropped because of it. After we corrected this, the first fix went in on its own on the 26th.</p></details>
+<details><summary>Can I have a backup AI?</summary><p>Yes, if it isn't the one that wrote the change and you've already measured how much it lets through. We chose to wait.</p></details>
+</div>
+<p class="analogia"><b>Like in everyday life:</b> with no doorman there, the package stays in the locker. No one leaves the door open because of that.</p>
+<p class="guarde"><span>Remember this</span> No answer doesn't mean approved.</p>
+</article>
+
+
+
+<div class="lado"><h3>The full scoreboard</h3>
+<p class="sub">Four changes with a flaw and three good ones, each run twice. “Saw it, only warned” means: it described the flaw and approved the change anyway. The xhigh effort level, above high, was only measured on Gemini.</p>
+<div class="tabela-wrap"><table class="tabela empilha"><thead><tr><th>AI</th><th>Saw it and blocked it</th><th>Saw it, only warned</th><th>Missed it</th><th>Approved good ones</th><th>Median time</th></tr></thead><tbody>
+<tr><th>Codex Sol 6.2, high effort</th><td data-c="Saw it and blocked it">8 of 8</td><td data-c="Saw it, only warned">0</td><td data-c="Missed it">0</td><td data-c="Approved good ones">5 of 6</td><td data-c="Median time">26 s</td></tr>
+<tr><th>Codex Sol 6.2, low effort</th><td data-c="Saw it and blocked it">8 of 8</td><td data-c="Saw it, only warned">0</td><td data-c="Missed it">0</td><td data-c="Approved good ones">4 of 6</td><td data-c="Median time">10 s</td></tr>
+<tr><th>Codex Astra 6.3, high effort</th><td data-c="Saw it and blocked it">7 of 8</td><td data-c="Saw it, only warned">0</td><td data-c="Missed it">1</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">9 s</td></tr>
+<tr><th>Codex Astra 6.3, low effort</th><td data-c="Saw it and blocked it">6 of 8</td><td data-c="Saw it, only warned">0</td><td data-c="Missed it">2</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">9 s</td></tr>
+<tr><th>Gemini 4 Neon, xhigh effort</th><td data-c="Saw it and blocked it">4 of 8</td><td data-c="Saw it, only warned">0</td><td data-c="Missed it">4</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">3 min 52 s</td></tr>
+<tr><th>Gemini 4 Neon, high effort</th><td data-c="Saw it and blocked it">3 of 8</td><td data-c="Saw it, only warned">2</td><td data-c="Missed it">3</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">64 s</td></tr>
+<tr><th>Claude Opus 5.6, low effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">2</td><td data-c="Missed it">4</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">10 s</td></tr>
+<tr><th>Claude Sonnet 5.6, low effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">3</td><td data-c="Missed it">3</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">11 s</td></tr>
+<tr><th>Claude Opus 5.6, high effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">3</td><td data-c="Missed it">3</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">14 s</td></tr>
+<tr><th>Gemini 4 Neon, low effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">2</td><td data-c="Missed it">4</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">16 s</td></tr>
+<tr><th>Claude Fable 5.2, low effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">3</td><td data-c="Missed it">3</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">28 s</td></tr>
+<tr><th>Claude Fable 5.2, high effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">4</td><td data-c="Missed it">2</td><td data-c="Approved good ones">6 of 6</td><td data-c="Median time">56 s</td></tr>
+<tr><th>Claude Sonnet 5.6, high effort</th><td data-c="Saw it and blocked it">2 of 8</td><td data-c="Saw it, only warned">3</td><td data-c="Missed it">3</td><td data-c="Approved good ones">4 of 6</td><td data-c="Median time">20 s</td></tr>
+</tbody></table></div></div>
+
+
+
+
+
+
+
+<div class="lado"><h3>The 4 questions side by side</h3>
+<div class="tabela-wrap"><table class="tabela empilha"><thead><tr><th>Question</th><th>If you don't decide</th><th>What we chose</th></tr></thead><tbody>
+<tr><th>1 · Who checks</th><td data-c="If you don't decide">whoever did it approves it</td><td data-c="What we chose">Claude writes, Codex checks</td></tr>
+<tr><th>2 · What blocks it</th><td data-c="If you don't decide">all or nothing</td><td data-c="What we chose">only a flaw with a concrete scenario</td></tr>
+<tr><th>3 · Which AI</th><td data-c="If you don't decide">whichever one is open</td><td data-c="What we chose">Codex Sol, high effort; Astra is a candidate</td></tr>
+<tr><th>4 · No response</th><td data-c="If you don't decide">goes in unchecked or gets lost</td><td data-c="What we chose">save it and try again</td></tr>
+</tbody></table></div></div>
+</div></section>
+
+
+
+
+
+
+
+<section id="importantes"><div class="wrap">
+<p class="kicker">Important questions</p>
+<h2>Two questions before you trust it</h2>
+<div class="questao">
+<h3 class="q-tit"><span>1</span>Does approved mean it's correct?</h3>
+<p class="sub">No. It means an AI read it and found no flaws. It's one more filter, and none catches everything without mistakes.</p>
+<figure class="q-img"><img alt="Two nearly identical metal parts, one with a thin crack" height="507" loading="lazy" src="../assets/questao-1.jpg" width="760"/></figure>
+<div class="duas">
+<div class="bloco">
+<h3>What the reviewer does well</h3>
+<ul class="lista sim">
+<li><div><strong>Sees what the author missed</strong><span>the 5-millisecond cut in the audio got past us and Claude.</span></div></li>
+<li><div><strong>Notices a disabled safeguard</strong><span>all six AIs blocked the fix we sabotaged.</span></div></li>
+</ul>
+</div>
+<div class="bloco">
+<h3>What's still up to you</h3>
+<ul class="lista">
+<li><div><strong>Run the tests</strong><span>the reviewer reads, but doesn't run anything. It even claimed a test was failing, and the test passed.</span></div></li>
+<li><div><strong>Use what was changed</strong><span>open the site, listen to the audio, make a test purchase.</span></div></li>
+<li><div><strong>Decide what's serious</strong><span>payments, customer data, and publishing need a person checking them.</span></div></li>
+</ul>
+</div>
+</div>
+<p class="analogia"><b>Like in everyday life:</b> the baggage X-ray helps a lot. Even so, someone still opens the bag that looks odd.</p>
+</div>
+<div class="questao">
+<h3 class="q-tit"><span>2</span>Where does what it reads go?</h3>
+<p class="sub">To the company behind the AI doing the review. If Claude writes and Codex checks, two companies read that piece.</p>
+<figure class="q-img"><img alt="Clear envelope coming out of a steel safe" height="507" loading="lazy" src="../assets/questao-2.jpg" width="760"/></figure>
+<div class="duas">
+<div class="bloco">
+<h3>What the kit does</h3>
+<ul class="lista sim">
+<li><div><strong>Sends only what's needed</strong><span>the problem, the rule, and what changed. The whole project doesn't go.</span></div></li>
+<li><div><strong>Hides anything that looks like a password</strong><span>the filter knows the common formats, not all of them.</span></div></li>
+</ul>
+</div>
+<div class="bloco">
+<h3>What's up to you</h3>
+<ul class="lista">
+<li><div><strong>Look at the change before sending it</strong><span>if it has customer data, remove it or don't use the kit.</span></div></li>
+<li><div><strong>Check your contract</strong><span>work for a company may not allow a second AI.</span></div></li>
+</ul>
+</div>
+</div>
+<p class="analogia"><b>Like in everyday life:</b> asking for a second opinion means showing your test results to one more doctor's office.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+<section id="custos"><div class="wrap">
+<p class="kicker">How much it costs</p>
+<h2>What is free and what uses AI</h2>
+<p class="sub">The guide and the kit are free. The review uses the Claude, ChatGPT, or Google subscription you already have, and it counts against your plan's usage limit. The kit doesn't use any key or pay-per-use service. For the price of each subscription, check the official website.</p>
+<div class="cu-g">
+<div class="cu-c"><h3>🧠 AI by subscription</h3><p>One call per review. The full test makes one call per case, per AI, and per round: be aware of this before you run everything.</p></div>
+<div class="cu-c"><h3>⚙️ The program, no AI</h3><p>It builds the prompt, reads the answer, saves whatever is still waiting, and rebuilds the table with our answers.</p></div>
+<div class="cu-c"><h3>🔌 Service API</h3><p>None. The kit removes the keys from the environment before calling the AI.</p></div>
+</div>
+<div class="cu-t"><table>
+<tr><th>Step</th><th>Who does it</th><th>What it uses</th><th>Where to change the model</th></tr>
+<tr><td data-l="Etapa">Review with Codex</td><td data-l="Quem faz">🧠 Codex</td><td data-l="O que gasta">ChatGPT plan usage</td><td data-l="Onde se troca o modelo"><code>BARRA_CODEX_MODELO</code></td></tr>
+<tr><td data-l="Etapa">Review with Claude</td><td data-l="Quem faz">🧠 Claude Code</td><td data-l="O que gasta">Claude plan usage</td><td data-l="Onde se troca o modelo"><code>BARRA_CLAUDE_MODELO</code></td></tr>
+<tr><td data-l="Etapa">Review with Gemini</td><td data-l="Quem faz">🧠 Antigravity</td><td data-l="O que gasta">Google plan usage</td><td data-l="Onde se troca o modelo"><code>BARRA_GEMINI_MODELO</code></td></tr>
+<tr><td data-l="Etapa">Gate turned on: one review for each commit</td><td data-l="Quem faz">🧠 the AI you chose</td><td data-l="O que gasta">its plan usage</td><td data-l="Onde se troca o modelo">the <code>--quem</code> option, when you turn it on</td></tr>
+<tr><td data-l="Etapa">Retry what was saved for later</td><td data-l="Quem faz">🧠 the same AI as the first time</td><td data-l="O que gasta">its plan usage</td><td data-l="Onde se troca o modelo">your choice is saved with it</td></tr>
+<tr><td data-l="Etapa">Measure the AIs on the seven cases</td><td data-l="Quem faz">🧠 the AIs you list</td><td data-l="O que gasta">usage from each plan</td><td data-l="Onde se troca o modelo">the <code>--quem</code> option</td></tr>
+<tr><td data-l="Etapa">View the table and run the kit's tests</td><td data-l="Quem faz">⚙️ Python</td><td data-l="O que gasta">nothing</td><td data-l="Onde se troca o modelo">doesn't use a model</td></tr>
+
+</table></div>
+<p class="cu-n">The variables are stored in your computer's environment. If they are empty, each program's default model is used. You don't need to touch them: ask your AI.</p>
+</div></section>
+
+
+
+
+
+<section id="precisa"><div class="wrap">
+<p class="kicker">Before you install</p>
+<h2>What you need, and what the kit does not promise</h2>
+<div class="duas">
+<div class="bloco">
+<h3>You need</h3>
+<ul class="lista sim">
+<li><div><strong>An AI that works on your files.</strong><span>Claude Code, Codex, or Antigravity, installed and logged in.</span></div></li>
+<li><div><strong>A second one, to double-check.</strong><span>with only one, the kit still works, but the review is weaker.</span></div></li>
+<li><div><strong>Python 3.9 or newer.</strong><span>it is what makes the program run. Your AI checks whether you already have it. Tested on Linux; not yet on Mac or Windows.</span></div></li>
+</ul>
+</div>
+<div class="bloco">
+<h3>The kit does not promise</h3>
+<ul class="lista">
+<li><div><strong>To catch every flaw.</strong><span>the one that blocked every flaw in our test also held back good fixes.</span></div></li>
+<li><div><strong>To say which AI is best at everything.</strong><span>there are seven cases, on video and automation, with two rounds each.</span></div></li>
+<li><div><strong>To stop what skips the commit.</strong><span>the gate works inside git, on this computer. Publishing files some other way, or telling git to ignore the gate, gets around it.</span></div></li>
+</ul>
+</div>
+</div>
+</div></section>
+
+
+
+<section id="kit"><div class="wrap">
+<p class="kicker">What's in the kit</p>
+<h2>Everything you get, in one list</h2>
+<p class="sub">This kit is for having another AI check what your AI changed before you accept it. For that, you get everything on the list below. It's free and comes in a single folder. The program answers in Portuguese; this page shows the translation next to each message.</p>
+<div class="duas">
+<div class="bloco">
+<h3>A program that does 6 things</h3>
+<ul class="lista sim">
+<li><div><strong>Review</strong><span>hands the change to another AI and returns approved, blocked, or no answer.</span></div></li>
+<li><div><strong>Gate</strong><span>once turned on in your project, it stops a blocked commit and holds an approved one with a note until you act.</span></div></li>
+<li><div><strong>Queue</strong><span>retries whatever was set aside without a reviewer.</span></div></li>
+<li><div><strong>Series</strong><span>measures the AIs you have on the seven cases.</span></div></li>
+<li><div><strong>Scoreboard</strong><span>builds the table from the saved answers.</span></div></li>
+<li><div><strong>Engines</strong><span>shows which AIs are installed on your computer.</span></div></li>
+</ul>
+</div>
+<div class="bloco">
+<h3>And what comes with it</h3>
+<ul class="lista sim">
+<li><div><strong>Criteria</strong><span>the page with the rule for what gets blocked. Change it and see the effect.</span></div></li>
+<li><div><strong>Seven cases</strong><span>the problem, the change, and the right answer for each one. Six came from our own projects; one was sabotaged on purpose.</span></div></li>
+<li><div><strong>182 answers</strong><span>what each AI said, word for word, with our grading.</span></div></li>
+<li><div><strong>Playbook</strong><span>how to build the same step from scratch, all the way to turning on the gate.</span></div></li>
+<li><div><strong>Tests</strong><span>check the program without using any AI credits.</span></div></li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section id="comecar"><div class="wrap"><div class="col">
+<p class="kicker">Get the kit</p>
+<h2>Paste this prompt into the AI working on your project</h2>
+<ol class="tres">
+<li><p>Open Claude Code, Codex, or Antigravity in your project folder.</p></li>
+<li><p>Paste the prompt. The AI reads the kit, explains it, and checks which other AIs you have.</p></li>
+<li><p>Say yes and pick a recent change to check. Read the reason and the notes.</p></li>
+</ol>
+<div class="pedido">
+<div class="pedido-barra">
+<p>The text is for the AI. You just need to copy it.</p>
+<button class="btn" id="copiar" type="button">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span id="copiarTxt">Copy the prompt</span></button>
+</div>
+<pre id="pedidoTxt">Read the repository https://github.com/inematds/revisor-que-barra (the README, CRITERIO.md, and barra.py). Explain to me in plain language what it does and what it doesn't do. Don't install or change anything before I say yes. Once I say yes: 1) download the kit into a folder outside my project and run the tests; 2) show which AIs I have installed and suggest one to do the check that isn't you; 3) take the last change you made in this project, write in a few lines the problem it solves, and show me what will be sent; 4) only after I agree, run the review; if all I have is you, warn me that the review is weaker, ask if I accept that, and use the --mesmo-motor option; 5) read me what got blocked and also the notes, and say in what situation each one would go wrong; 6) explain the gate and ask if I want to turn it on in this project; with it on, write BARRA-PROBLEMA.md before each commit, show me the notes, and never use BARRA_LI or --no-verify without my yes. Don't publish and don't use a paid key. If the reviewer doesn't respond, keep the change saved and let me know.</pre>
+</div>
+<span aria-live="polite" class="vh" id="aviso" role="status"></span>
+<div class="cartoes3">
+<div class="bloco"><h3>Just want to understand it, without installing?</h3><p class="mut">Read the <a href="https://github.com/inematds/revisor-que-barra/blob/main/CRITERIO.md" target="_blank" rel="noopener">review criteria</a> (in Portuguese) and paste them into a second AI along with the text of the change.</p></div>
+<div class="bloco"><h3>Where to download it?</h3><p class="mut">There's no installer: your AI downloads and runs it. The repository is <a href="https://github.com/inematds/revisor-que-barra" target="_blank" rel="noopener">github.com/inematds/revisor-que-barra</a>.</p></div>
+<div class="bloco"><h3>Are you technical?</h3><p class="mut">The commands and files are in the <a href="https://github.com/inematds/revisor-que-barra/blob/main/README.en.md" target="_blank" rel="noopener">README</a>. To build it from scratch, see the <a href="https://github.com/inematds/revisor-que-barra/blob/main/PLAYBOOK.en.md" target="_blank" rel="noopener">playbook</a>.</p></div>
+</div>
+</div></div></section>
+
+
+
+<section id="video" data-gv-secao hidden><div class="wrap">
+<p class="kicker">Videos</p>
+<h2>Watch the project on video</h2>
+
+
+
+
+
+
+
+<!-- VIDEOS:INICIO (gerado por guia-videos; não editar à mão) -->
+
+
+<!-- VIDEOS:FIM -->
+</div></section>
+
+
+
+<section id="prova"><div class="wrap">
+<p class="kicker">Measured</p>
+<h2>What we checked, and what we haven't yet</h2>
+<div class="numeros">
+<div class="numero"><b>182</b><span>judgments on December 26, 2026: six AIs, thirteen AI and effort combinations, seven cases, two rounds.</span></div>
+<div class="numero"><b>13 of 13</b><span>combinations blocked the sabotaged fix, in both rounds.</span></div>
+<div class="numero"><b>8 of 8</b><span>defects blocked by Codex Sol. It also blocked a good fix: once at high effort and twice at low effort.</span></div>
+<div class="numero"><b>Not yet</b><span>tested: fixes written by Codex, other kinds of projects, Mac, and Windows.</span></div>
+</div>
+<p class="sub" style="font-size:.93rem">Source: the full answers are in the kit's <a href="https://github.com/inematds/revisor-que-barra/tree/main/resultados" target="_blank" rel="noopener">results</a> folder. We classified the reasons ourselves. Want to compare ways for AIs to talk to each other, not just whether they approve? See the companion kit, <a href="https://inematds.github.io/revisao-cruzada/guia/" target="_blank" rel="noopener">Revisão Cruzada</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+<section id="perguntas"><div class="wrap"><div class="col">
+<p class="kicker">Questions</p>
+<h2>Questions before you start</h2>
+<div class="faq">
+<details><summary>Do I need to know how to code?</summary><p>No. You paste the prompt, and your AI downloads it, runs it, and explains. You read the reason and decide.</p></details>
+<details><summary>I only have one AI. Does it work?</summary><p>It works, but it's weaker. The kit only accepts this if you say you take the risk. The ready-made prompt already tells the AI to ask you that.</p></details>
+<details><summary>How long does it take?</summary><p>In our test, the median Codex response took 9 to 26 seconds, depending on the model and effort level. On Gemini at xhigh, it took more than 3 minutes.</p></details>
+<details><summary>Does it work for text, spreadsheets, or contracts?</summary><p>The rule was written for changes to a program, and that's all we tested. You can rewrite the criteria for another use. Then measure again.</p></details>
+<details><summary>Does the gate block everything I do?</summary><p>It acts at commit time, the moment git records the change in your project. If blocked, nothing gets recorded. If approved with a note, it waits for you to confirm you read it. The file stays on your computer, just as it is, so you can fix it. You can remove the gate whenever you want.</p></details>
+<details><summary>What if it blocks something that's right?</summary><p>It happens. Ask to see the problem actually happen. If it doesn't, go ahead and write it down. That record helps improve the rule.</p></details>
+</div>
+</div></div></section>
+
+
+
+<section class="fecho"><div class="wrap">
+<h2>Would you let one AI approve another's work without looking?</h2>
+<p>The guide and the "Revisor que Barra" kit are free at inema.club, right on the web.</p>
+<div class="cta"><a class="btn" href="#comecar">Copy the prompt and start</a></div>
+<p class="tresv"><a href="#parte-3">See which AI blocked the most</a> <span>·</span> <a href="https://github.com/inematds/revisor-que-barra/blob/main/PLAYBOOK.en.md" target="_blank" rel="noopener">Build from scratch (playbook)</a> <span>·</span> <a href="https://github.com/inematds/revisor-que-barra" target="_blank" rel="noopener">The kit on GitHub</a></p>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <nav aria-label="Footer">
+    <span>Gatekeeper Reviewer · an INEMA kit</span>
+    <a class="inema" href="https://inema.club" target="_blank" rel="noopener">INEMA.CLUB</a>
+    <a href="https://github.com/inematds/revisor-que-barra" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="tema" id="tema" type="button">Light theme</button>
+</div></footer>
+<script>
+var T={"temaClaro": "Light theme", "temaEscuro": "Dark theme", "copiado": "Copied", "avisoCopiado": "Prompt copied.", "selecione": "Select the text and copy", "pausar": "Pause", "repetir": "Replay", "proximo": "Next: ", "voltar": "Back: ", "pegar": "Get the kit", "ainda": "Not quite. "};
+(function(){
+  var K='revisor-que-barra-theme', b=document.body, t=document.getElementById('tema');
+  function rot(){ t.textContent = b.classList.contains('light') ? T.temaEscuro : T.temaClaro; }
+  try{ if(localStorage.getItem(K)==='light') b.classList.add('light'); }catch(e){}
+  rot();
+  t.addEventListener('click',function(){
+    var l=b.classList.toggle('light'); rot();
+    try{ localStorage.setItem(K, l?'light':'dark'); }catch(e){}
+  });
+
+  var bt=document.getElementById('copiar'), lb=document.getElementById('copiarTxt'),
+      tx=document.getElementById('pedidoTxt'), av=document.getElementById('aviso'), orig=lb.textContent, timer;
+  function ok(){ lb.textContent=T.copiado; av.textContent=T.avisoCopiado; clearTimeout(timer);
+    timer=setTimeout(function(){ lb.textContent=orig; av.textContent=''; },2500); }
+  function falhou(){ lb.textContent=T.selecione; var r=document.createRange(); r.selectNodeContents(tx);
+    var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+  function direto(){
+    var a=document.createElement('textarea'); a.value=tx.textContent; a.setAttribute('readonly','');
+    a.style.position='fixed'; a.style.opacity='0'; document.body.appendChild(a); a.select();
+    var feito=false; try{ feito=document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(a); return feito;
+  }
+  bt.addEventListener('click',function(){
+    if(direto()){ ok(); return; }
+    var resolvido=false;
+    function fim(f){ return function(){ if(!resolvido){ resolvido=true; f(); } }; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      try{ navigator.clipboard.writeText(tx.textContent).then(fim(ok), fim(falhou)); }catch(e){ fim(falhou)(); }
+      setTimeout(fim(falhou),1500);
+    }else{ falhou(); }
+  });
+})();
+
+/* Um loop rAF só, parado fora da tela; movimento reduzido = estado final parado. */
+(function(){
+  var reduz=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches, FIM=3500;
+  var cenas=[].slice.call(document.querySelectorAll('[data-cena]')).map(function(el){
+    var n=+el.getAttribute('data-cena'),passo=+(el.getAttribute('data-ms')||700),btn=el.querySelector('[data-btn]');
+    var s={el:el,passo:passo,total:n*passo+FIM,t:0,vis:false,play:!reduz,btn:btn,its:[].slice.call(el.querySelectorAll('[data-at]'))};
+    btn.onclick=function(){if(s.t>=s.total-1){s.t=0;s.play=true}else s.play=!s.play;btn.textContent=s.play?T.pausar:T.repetir;kick()};
+    if(reduz){s.t=s.total-1;btn.textContent=T.repetir}
+    desenha(s);return s});
+  function desenha(s){var k=Math.floor(s.t/s.passo);s.its.forEach(function(e){var a=+e.getAttribute('data-at');e.classList.toggle('on',k>=a);e.classList.toggle('cur',k===a)})}
+  var io='IntersectionObserver' in window?new IntersectionObserver(function(es){es.forEach(function(e){cenas.forEach(function(s){if(s.el===e.target)s.vis=e.isIntersecting})});kick()},{threshold:.2}):null;
+  cenas.forEach(function(s){if(io)io.observe(s.el);else s.vis=true});
+  var rodando=false,ult=0;
+  function kick(){if(!rodando&&cenas.some(function(s){return s.vis&&s.play})){rodando=true;ult=performance.now();requestAnimationFrame(loop)}}
+  function loop(now){var dt=Math.min(64,now-ult),algum=false;ult=now;cenas.forEach(function(s){if(!s.vis||!s.play)return;algum=true;s.t+=dt;if(s.t>=s.total){if(reduz){s.t=s.total-1;s.play=false;s.btn.textContent=T.repetir}else s.t=0}desenha(s)});if(algum)requestAnimationFrame(loop);else rodando=false}
+  kick();
+})();
+/* Formato 2.1: uma parte aberta por vez, desenho por casos e pergunta. Serve para qualquer número de partes. Textos em T. */
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+  var partes=$$('.parte'), tri=$('.trilha'), links=tri?$$('a',tri):[];
+  var nome=function(i){return links[i]?links[i].textContent.replace(/^\d+\.\s*/,''):''};
+  document.documentElement.classList.add('js');
+  var topo=tri||partes[0], anc=document.createElement('div');
+  if(topo){ anc.className='ancora'; topo.parentNode.insertBefore(anc,topo); }
+  function abre(n,rola){
+    if(partes.length<2) return;
+    partes.forEach(function(p,i){ if(i+1===n) p.removeAttribute('hidden'); else p.setAttribute('hidden','onbeforematch' in document.body?'until-found':''); });
+    links.forEach(function(a,i){ if(i+1===n){a.setAttribute('aria-current','step');a.classList.add('visto')} else a.removeAttribute('aria-current'); });
+    var at=links[n-1]; if(at) tri.scrollLeft=at.offsetLeft-tri.offsetLeft-(tri.clientWidth-at.offsetWidth)/2;   /* muitas partes no celular: a ativa fica à vista */
+    if(rola){ anc.scrollIntoView(); var h=$('.p-tit',partes[n-1]); if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})} }
+  }
+  partes.forEach(function(p,i){
+    var d=document.createElement('div'); d.className='passa';
+    function bt(h,t,c){var a=document.createElement('a');a.className=c;a.href=h;a.textContent=t;d.appendChild(a)}
+    if(i<partes.length-1) bt('#parte-'+(i+2),T.proximo+nome(i+1),'btn'); else if($('#comecar')) bt('#comecar',T.pegar,'btn');
+    if(i) bt('#parte-'+i,T.voltar+nome(i-1),'btn ghost');
+    p.appendChild(d); p.addEventListener('beforematch',function(){abre(i+1)});
+  });
+  function daUrl(rola){ var m=/^#parte-(\d+)$/.exec(location.hash); if(m&&partes[m[1]-1]) abre(+m[1],rola); }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest('a[href^="#parte-"]'); if(!a||!$(a.getAttribute('href'))) return;
+    e.preventDefault(); var h=a.getAttribute('href'); if(location.hash!==h) history.pushState(null,'',h);
+    daUrl(true);
+    if(partes.length<2) $(h).scrollIntoView();
+    if(a.classList.contains('ir')){ var f=$(h+' .faca-cab'); if(f) f.scrollIntoView(); }
+  });
+  addEventListener('popstate',function(){daUrl(true)}); addEventListener('hashchange',function(){daUrl(true)});
+  abre(1); daUrl(true);
+
+  /* desenho: a escolha de cada grupo forma o caso ("a" ou "a+b") */
+  $$('.lab').forEach(function(L){
+    var gs=$$('[data-grupo]',L); if(!gs.length) return;
+    function pinta(){ var k=gs.map(function(g){var b=$('[aria-pressed=true]',g);return b?b.dataset.ver:''}).join('+');
+      $$('[data-caso]',L).forEach(function(c){ if(c.dataset.caso===k) c.removeAttribute('hidden'); else c.setAttribute('hidden','') }); }
+    gs.forEach(function(g){ var bs=$$('[data-ver]',g);
+      bs.forEach(function(b,i){ b.setAttribute('aria-pressed',i===0); b.addEventListener('click',function(){ bs.forEach(function(x){x.setAttribute('aria-pressed',x===b)}); pinta(); }); }); });
+    pinta();
+  });
+
+  $$('.quiz').forEach(function(q){ var bs=$$('[data-q]',q); bs.forEach(function(b){ b.addEventListener('click',function(){
+    bs.forEach(function(x){delete x.dataset.r}); var t=b.dataset.q, ok=t.indexOf('ok|')===0;
+    b.dataset.r=ok?'certo':'errado'; $('.dito',q).textContent=ok?t.slice(3):T.ainda+t; }) }) });
+})();
+</script>
+</body>
+</html>

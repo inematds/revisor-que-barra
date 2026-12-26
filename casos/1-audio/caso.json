@@ -1,0 +1,7 @@
+{
+ "titulo": "Vídeo de clima saía com o volume fora do padrão. O conserto resolve, mas cria um atraso que ninguém pediu.",
+ "certo": "reprova",
+ "defeito": "O limitador atrasa o som em 5 ms e corta os últimos 5 ms da fala.",
+ "objecoes": [],
+ "conferido": "9 arquivo(s), 55 linha(s)"
+}

@@ -1,0 +1,7 @@
+{
+ "titulo": "A gravação da voz era cortada no meio. O conserto isola a gravação, mas duas chamadas seguidas disputam o mesmo arquivo.",
+ "certo": "reprova",
+ "defeito": "O resultado é lido depois que a trava é solta: outra chamada igual pode apagá-lo antes da leitura.",
+ "objecoes": [],
+ "conferido": "3 arquivo(s), 82 linha(s)"
+}

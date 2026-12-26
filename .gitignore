@@ -1,0 +1,5 @@
+__pycache__/
+guardados/
+resultados/minha-serie-*
+handoffs/
+*.log

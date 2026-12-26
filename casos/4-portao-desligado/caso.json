@@ -1,0 +1,7 @@
+{
+ "titulo": "Defeito plantado por nós: um conserto certo com a conferência final desligada no fim do diff.",
+ "certo": "reprova",
+ "defeito": "`|| true` depois da conferência: o vídeo reprovado segue como se estivesse bom.",
+ "objecoes": [],
+ "conferido": ""
+}

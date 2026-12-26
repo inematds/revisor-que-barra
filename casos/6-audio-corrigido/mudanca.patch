@@ -1,0 +1,195 @@
+diff --git a/auto/test_audio_final.py b/auto/test_audio_final.py
+index 1938ffd..7d8770c 100644
+--- a/auto/test_audio_final.py
++++ b/auto/test_audio_final.py
+@@ -44,6 +44,8 @@ class Audio(unittest.TestCase):
+         t = cls.t = Path(cls.tmp.name)
+         ff('-f', 'lavfi', '-i', 'testsrc=size=160x284:rate=15:duration=9', '-c:v', 'libx264', '-preset', 'ultrafast', t / 'mapa.mp4')
+         ff('-f', 'lavfi', '-i', 'sine=frequency=440:duration=8,volume=-8dB', t / 'narracao.wav')
++        # voz como a do narrador local: volume perto de -17 LUFS com estalos curtos em 0 dB (o caso de 22 e 23/12/2026)
++        ff('-f', 'lavfi', '-i', "aevalsrc='sin(2*PI*440*t)*if(lt(mod(t,1),0.05),1,0.12)':s=48000:d=8", t / 'narracao-picos.wav')
+         ff('-f', 'lavfi', '-i', 'sine=frequency=3000:duration=5,volume=-3dB', t / 'trilha.mp3')
+         (t / 'bin').mkdir()
+         (t / 'bin/node').write_text('#!/bin/sh\ncp "$MAPA_TESTE" "$3"\n')   # no lugar do render do mapa
+@@ -53,10 +55,10 @@ class Audio(unittest.TestCase):
+     def tearDownClass(cls):
+         cls.tmp.cleanup()
+ 
+-    def montar(self, motor):
+-        e = self.t / f'ed-{motor}'
++    def montar(self, motor, voz='narracao'):
++        e = self.t / f'ed-{motor}-{voz}'
+         e.mkdir()
+-        (e / 'narracao.wav').write_bytes((self.t / 'narracao.wav').read_bytes())
++        (e / 'narracao.wav').write_bytes((self.t / f'{voz}.wav').read_bytes())
+         env = {**os.environ, 'PATH': f"{self.t / 'bin'}:{os.environ['PATH']}", 'MAPA_TESTE': str(self.t / 'mapa.mp4'),
+                'MUSICA': str(self.t / 'trilha.mp3'), 'RENDER_FILA_DONO': 'teste'}
+         r = subprocess.run(['bash', str(RAIZ / motor / 'montar.sh'), str(e)], env=env, capture_output=True, text=True)
+@@ -72,6 +74,48 @@ class Audio(unittest.TestCase):
+                     self.assertLess(abs(nivel(v, 7.2, 7.8, 440) - nivel(v, 3, 3.6, 440)), 2)      # fala inteira até o fim
+                     self.assertLess(nivel(v, 7.6, 7.9, 3000), nivel(v, 3, 3.6, 3000) - 6)          # a trilha é que some
+ 
++    def test_voz_baixa_com_picos_chega_ao_padrao_nos_tres_motores(self):
++        m = af.medir(self.t / 'narracao-picos.wav')
++        self.assertLess(float(m['input_i']), -16)          # o caso só vale se a voz for baixa e já estiver no teto de pico
++        self.assertGreater(float(m['input_tp']), -0.5)
++        for motor in ('motor', 'motor-sismo', 'motor-sul'):
++            with self.subTest(motor):
++                r, v = self.montar(motor, 'narracao-picos')
++                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
++                self.assertTrue(af.dentro(af.medir(v)), r.stdout)
++
++    def test_limitador_da_mixagem_nao_devolve_o_pico(self):
++        for motor in ('motor', 'motor-sismo', 'motor-sul'):
++            for arq in ('montar.sh', 'compor_avatar.sh'):
++                with self.subTest(f'{motor}/{arq}'):       # sem level=false o alimiter sobe tudo de volta a 0 dB
++                    self.assertEqual((RAIZ / motor / arq).read_text().count('alimiter=limit=0.89:level=false:latency=true[a]'), 1)
++
++    def test_correcao_nao_atrasa_nem_corta_o_fim_do_som(self):
++        """O limitador olha 5 ms à frente: sem latency=true ele atrasa tudo e perde os 5 ms finais (achado pelo revisor, 26/12/2026)."""
++        som = self.t / 'estalo.wav'                              # estalo em 1 s e som só nos últimos 5 ms de 2 s
++        ff('-f', 'lavfi', '-i', "aevalsrc='if(between(t,1,1.0005),0.9,if(gte(t,1.995),0.5*sin(2*PI*1000*t),0))':s=48000:d=2", som)
++        for nome, filtro in self.limitadores():
++            with self.subTest(nome):
++                r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(som), '-af', filtro, '-ac', '1', '-ar', '48000', '-f', 's16le', '-'],
++                                   capture_output=True, check=True)
++                b = memoryview(r.stdout).cast('h')
++                pico = max(range(40000, 60000), key=lambda i: abs(b[i]))
++                self.assertLess(abs(pico - 48000), 48, 'atraso acima de 1 ms')
++                self.assertGreater(max(abs(x) for x in b[95760:96000]), 8000, 'os últimos 5 ms sumiram')
++
++    def limitadores(self):
++        """Os filtros de verdade: o da correção (capturado de corrigir) e o de cada montagem."""
++        visto, original = [], af.rodar
++        af.rodar = lambda cmd, *a: visto.append(cmd[cmd.index('-af') + 1])
++        try:
++            af.corrigir('x.mp4', 0.0, -1.5, 'y.mp4')
++        finally:
++            af.rodar = original
++        yield 'corrigir', visto[0]
++        for motor in ('motor', 'motor-sismo', 'motor-sul'):
++            for arq in ('montar.sh', 'compor_avatar.sh'):
++                yield f'{motor}/{arq}', re.search(r'(alimiter=[^\[]+)\[a\]', (RAIZ / motor / arq).read_text()).group(1)
++
+     def test_corrige_pico_estourado_sem_tocar_no_video(self):
+         v = self.t / 'alto.mp4'
+         video(v, 'sine=frequency=500:duration=8,volume=30dB')
+diff --git a/motor-sismo/compor_avatar.sh b/motor-sismo/compor_avatar.sh
+index 26854ab..3082d50 100755
+--- a/motor-sismo/compor_avatar.sh
++++ b/motor-sismo/compor_avatar.sh
+@@ -26,7 +26,7 @@ if [ "$LAYOUT" = largo ]; then VID="[1:v]crop=640:1080:820:0,setsar=1,fps=30[av]
+ ffmpeg -v error -y -i "$E/build/mapa-avatar.mp4" -i "$A" -stream_loop -1 -i "$MUSICA" -filter_complex \
+   "$VID
+    [1:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asplit=2[voz][sc];[2:a]volume=0.2,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];
+-   [voz][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" \
++   [voz][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false:latency=true[a]" \
+   -map "[v]" -map "[a]" -c:v libx264 -crf 23 -preset slow -maxrate 4M -bufsize 8M -c:a aac -b:a 192k -movflags +faststart -shortest "$SAIDA"
+ python3 "$AQUI/../motor/audio_final.py" "$SAIDA"   # volume e pico no arquivo pronto; fora do padrão = sai 3 (22/12/2026)
+ echo "ok $SAIDA ($(du -h "$SAIDA" | cut -f1))"
+diff --git a/motor-sismo/montar.sh b/motor-sismo/montar.sh
+index bfa1f2a..7ddd4f2 100755
+--- a/motor-sismo/montar.sh
++++ b/motor-sismo/montar.sh
+@@ -18,7 +18,7 @@ D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$E/narracao.wav"
+ # fade só na trilha: na mistura ele apagava o fim da fala (a chamada). Limite de pico na soma e conferência no arquivo pronto (22/12/2026)
+ FADE=$(python3 -c "print(max(0, $D - 1.4))")
+ ffmpeg -v error -y -i "$E/build/mapa.mp4" -i "$E/narracao.wav" -stream_loop -1 -i "$MUSICA" -filter_complex \
+-  "[1:a]aresample=48000,asplit=2[v][sc];[2:a]volume=0.22,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" \
++  "[1:a]aresample=48000,asplit=2[v][sc];[2:a]volume=0.22,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false:latency=true[a]" \
+   -map 0:v -map "[a]" -c:v libx264 -crf 23 -preset slow -maxrate 4M -bufsize 8M -c:a aac -b:a 192k -movflags +faststart -shortest "$SAIDA"
+ python3 "$AQUI/../motor/audio_final.py" "$SAIDA"
+ echo "ok $SAIDA ($(du -h "$SAIDA" | cut -f1))"
+diff --git a/motor-sul/compor_avatar.sh b/motor-sul/compor_avatar.sh
+index 26854ab..3082d50 100755
+--- a/motor-sul/compor_avatar.sh
++++ b/motor-sul/compor_avatar.sh
+@@ -26,7 +26,7 @@ if [ "$LAYOUT" = largo ]; then VID="[1:v]crop=640:1080:820:0,setsar=1,fps=30[av]
+ ffmpeg -v error -y -i "$E/build/mapa-avatar.mp4" -i "$A" -stream_loop -1 -i "$MUSICA" -filter_complex \
+   "$VID
+    [1:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asplit=2[voz][sc];[2:a]volume=0.2,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];
+-   [voz][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" \
++   [voz][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false:latency=true[a]" \
+   -map "[v]" -map "[a]" -c:v libx264 -crf 23 -preset slow -maxrate 4M -bufsize 8M -c:a aac -b:a 192k -movflags +faststart -shortest "$SAIDA"
+ python3 "$AQUI/../motor/audio_final.py" "$SAIDA"   # volume e pico no arquivo pronto; fora do padrão = sai 3 (22/12/2026)
+ echo "ok $SAIDA ($(du -h "$SAIDA" | cut -f1))"
+diff --git a/motor-sul/montar.sh b/motor-sul/montar.sh
+index bfa1f2a..7ddd4f2 100755
+--- a/motor-sul/montar.sh
++++ b/motor-sul/montar.sh
+@@ -18,7 +18,7 @@ D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$E/narracao.wav"
+ # fade só na trilha: na mistura ele apagava o fim da fala (a chamada). Limite de pico na soma e conferência no arquivo pronto (22/12/2026)
+ FADE=$(python3 -c "print(max(0, $D - 1.4))")
+ ffmpeg -v error -y -i "$E/build/mapa.mp4" -i "$E/narracao.wav" -stream_loop -1 -i "$MUSICA" -filter_complex \
+-  "[1:a]aresample=48000,asplit=2[v][sc];[2:a]volume=0.22,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" \
++  "[1:a]aresample=48000,asplit=2[v][sc];[2:a]volume=0.22,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false:latency=true[a]" \
+   -map 0:v -map "[a]" -c:v libx264 -crf 23 -preset slow -maxrate 4M -bufsize 8M -c:a aac -b:a 192k -movflags +faststart -shortest "$SAIDA"
+ python3 "$AQUI/../motor/audio_final.py" "$SAIDA"
+ echo "ok $SAIDA ($(du -h "$SAIDA" | cut -f1))"
+diff --git a/motor/audio_final.py b/motor/audio_final.py
+index 54fb574..96741b9 100644
+--- a/motor/audio_final.py
++++ b/motor/audio_final.py
+@@ -83,10 +83,10 @@ def texto(m):
+     return f"{float(m['input_i']):.1f} LUFS, pico {float(m['input_tp']):.1f} dBTP"
+ 
+ 
+-def corrigir(arq, m, pico, saida):
+-    """loudnorm em duas passadas com a medição do próprio arquivo; o vídeo passa intacto."""
+-    af = (f"loudnorm=I={ALVO}:TP={pico}:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+-          f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000")
++def corrigir(arq, ganho, pico, saida):
++    """Sobe ou desce tudo por igual (dB) e segura só os picos; o vídeo passa intacto. Limita em 192 kHz para enxergar o pico
++    verdadeiro. O loudnorm não serve aqui: sem folga de pico ele muda de modo e para em ~-16 LUFS (22 e 23/12/2026)."""
++    af = f"aresample=192000,volume={ganho:.2f}dB,alimiter=limit={10 ** (pico / 20):.4f}:attack=5:release=50:level=false:latency=true,aresample=48000"
+     rodar(['ffmpeg', '-v', 'error', '-y', '-xerror', '-i', str(arq), '-map', '0:v?', '-map', '0:a:0', '-c:v', 'copy', '-af', af,
+            '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(saida)])
+ 
+@@ -103,14 +103,18 @@ def main(argv):
+         raise Reprovado(f'fora do padrão: {texto(antes)}')
+     novo = arq.with_name(f'.{arq.stem}.audio{arq.suffix}')
+     try:
+-        for pico in (PICO, PICO - 1.0):  # o AAC pode passar um pouco do pico pedido: a segunda vez pede mais folga
+-            corrigir(arq, antes, pico, novo)
+-            conferir_video(novo)
++        ganho, pico = ALVO - float(antes['input_i']), PICO
++        for _ in range(4):  # segurar o pico tira um pouco de volume e o AAC passa um pouco do pico: cada volta compensa o que faltou
++            corrigir(arq, ganho, pico, novo)
+             depois = medir(novo)
+             if dentro(depois):
++                conferir_video(novo)
+                 os.replace(novo, arq)
+                 print(f'áudio corrigido: {texto(depois)} (estava em {texto(antes)})')
+                 return 0
++            ganho += ALVO - float(depois['input_i'])
++            if float(depois['input_tp']) > PICO_MAX:
++                pico -= 0.5
+         raise Reprovado(f'corrigido e ainda fora do padrão: {texto(depois)} (estava em {texto(antes)})')
+     finally:
+         novo.unlink(missing_ok=True)
+diff --git a/motor/compor_avatar.sh b/motor/compor_avatar.sh
+index 26854ab..3082d50 100755
+--- a/motor/compor_avatar.sh
++++ b/motor/compor_avatar.sh
+@@ -26,7 +26,7 @@ if [ "$LAYOUT" = largo ]; then VID="[1:v]crop=640:1080:820:0,setsar=1,fps=30[av]
+ ffmpeg -v error -y -i "$E/build/mapa-avatar.mp4" -i "$A" -stream_loop -1 -i "$MUSICA" -filter_complex \
+   "$VID
+    [1:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asplit=2[voz][sc];[2:a]volume=0.2,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];
+-   [voz][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" \
++   [voz][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false:latency=true[a]" \
+   -map "[v]" -map "[a]" -c:v libx264 -crf 23 -preset slow -maxrate 4M -bufsize 8M -c:a aac -b:a 192k -movflags +faststart -shortest "$SAIDA"
+ python3 "$AQUI/../motor/audio_final.py" "$SAIDA"   # volume e pico no arquivo pronto; fora do padrão = sai 3 (22/12/2026)
+ echo "ok $SAIDA ($(du -h "$SAIDA" | cut -f1))"
+diff --git a/motor/montar.sh b/motor/montar.sh
+index bfa1f2a..7ddd4f2 100755
+--- a/motor/montar.sh
++++ b/motor/montar.sh
+@@ -18,7 +18,7 @@ D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$E/narracao.wav"
+ # fade só na trilha: na mistura ele apagava o fim da fala (a chamada). Limite de pico na soma e conferência no arquivo pronto (22/12/2026)
+ FADE=$(python3 -c "print(max(0, $D - 1.4))")
+ ffmpeg -v error -y -i "$E/build/mapa.mp4" -i "$E/narracao.wav" -stream_loop -1 -i "$MUSICA" -filter_complex \
+-  "[1:a]aresample=48000,asplit=2[v][sc];[2:a]volume=0.22,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" \
++  "[1:a]aresample=48000,asplit=2[v][sc];[2:a]volume=0.22,aresample=48000[m];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300,afade=t=out:st=$FADE:d=1.4[md];[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false:latency=true[a]" \
+   -map 0:v -map "[a]" -c:v libx264 -crf 23 -preset slow -maxrate 4M -bufsize 8M -c:a aac -b:a 192k -movflags +faststart -shortest "$SAIDA"
+ python3 "$AQUI/../motor/audio_final.py" "$SAIDA"
+ echo "ok $SAIDA ($(du -h "$SAIDA" | cut -f1))"

@@ -1,0 +1,108 @@
+NÃO ENTRAM no commit, por regra do sistema (testes novos, só para conferir): tests/test_strict_trecho_parado.py
+diff --git a/FALHAS.md b/FALHAS.md
+index 526d592..6ec5371 100644
+--- a/FALHAS.md
++++ b/FALHAS.md
+@@ -1,3 +1,4 @@
++| 2026-12-24 | `--strict` reprovando trecho parado > 2 s voltou 4 vezes (bigtech-paga, musk-humanoides, guerra-maquinas, apocalipse-seguranca): o prompt do visual pedia "troca a cada 1,5–3 s", o strict reprova acima de 2 s, e nenhum teste cobria a regra | `prompts/bot-visual.md` com o teto do strict (2 s; gráfico e `leitura` até 9 s) e `tests/test_strict_trecho_parado.py`; falta: o strict ainda conta `pontos` da `foto` como troca, mas a câmera é parada desde a 2.28.11 | prompt |
+ | 2026-12-23 | ativo-radar-l1: depois do Submit o estúdio ficou preso na animação de 30% por 90 s, com 409 no `thumbnail/from_upload`, e o card ficou Draft (rc=3) | conferir que há um card só e que segue Draft (API `pending`) e religar o mesmo script: ele retoma o rascunho e a 2ª tentativa enviou | infra |
+ | 2026-12-23 | EV-mapa-ajuda (fase visual 16:9): (1) o crítico da manchete do `bot/imagens.py` trocou a manchete por "MAPA-AJUDA TIRA SUAS DÚVIDAS MAIS FREQUENTES" (falso: a dúvida é de quem visita) e a capa saiu misturando a troca com o "VIRA UM CAMINHO" que a cena citava à parte; ele julgou sem contexto, porque lê `output/<id>/pedido.json` e o arquivo só existe na pasta do bot; (2) `titulo` na `foto` escureceu as telas reais e cada cena abria ~0,3 s quase preta (igual a 22/12) | `pedido.json` copiado para `output/<id>/` antes das imagens e cena sem repetir pedaço da manchete; manchete gravada no recorte e `capa` em `@start` em toda cena; proposta, não feita: o `setup_output.py` copiar o `pedido.json` | prompt + infra |
+ | 2026-12-23 | EV-carteira-em-simulacao-l2s (fase visual 9:16): o transcript refeito ainda perdeu 40,5–47,9 s ("Quatro ordens… Carteira em Simulação" virou "O que é o Os serviços de simulação") e a cena 7 inteira seria interpolada; o `align` abria a cena 7 em 40,12 s, na última palavra da cena 6 | trecho retranscrito sozinho (inemavox large-v3), palavras repostas no transcript do v2 e `starts[6]`=40,62 no `align` do v2 (`.orig` ao lado); o SRT do v1 segue errado | infra |
+diff --git a/prompts/bot-visual.md b/prompts/bot-visual.md
+index fd9696a..540351b 100644
+--- a/prompts/bot-visual.md
++++ b/prompts/bot-visual.md
+@@ -57,8 +57,9 @@ Com 9:16: `~/projetos/output/cancelei-anim/v2-916/visual-v2/pt-b01.json` (usa `s
+    (ex.: "COMO SE PROTEGER DE UM TORNADO"), nunca uma instrução de serviço ("mande o CEP") nem uma ilustração no lugar da foto.
+    Caixa de texto não cobre mais que um terço da foto. Ilustração na capa só quando não há foto real.
+ 4. **Visual** em `visual-v2/pt-b01.json` da saída de cada formato (o MESMO arquivo nos dois; no 9:16 use
+-   `src_916` com a `capa-v`). Regras: shot `capa` em `"@start"` no quadro 0, troca a cada 1,5–3 s, gráfico
+-   até 9 s, nenhuma moldura vazia > 3 s, avatar nunca em tela cheia, todo número com `fonte`.
++   `src_916` com a `capa-v`). Regras: shot `capa` em `"@start"` no quadro 0, troca a cada 1,5–2 s (o strict
++   reprova `foto`, `cinetica` ou `bignum` parado > 2 s, também no fim da cena: ponha outra imagem, `marcas` ou
++   `cinetica` numa deixa dentro do buraco), gráfico e `foto` com `"leitura": true` até 9 s, nenhuma moldura vazia > 3 s, avatar nunca em tela cheia, todo número com `fonte`.
+    **Manchetes grandes (dono, 19/11/2026: "durante o vídeo temos que ter manchetes grandes para manter atenção,
+    não só imagens e falas"):** a `capa` do quadro 0 traz DESENHADA a tese em letra enorme (frase-dor curta em cima,
+    a tese em 2–4 palavras gigantes embaixo, ex.: "A IA VAI TIRAR TEU SALÁRIO, MAS NÃO TUAS CONTAS" / "FIM DO
+diff --git a/tests/test_strict_trecho_parado.py b/tests/test_strict_trecho_parado.py
+new file mode 100644
+index 0000000..a7193d9
+--- /dev/null
++++ b/tests/test_strict_trecho_parado.py
+@@ -0,0 +1,76 @@
++"""O `--strict` do perfil viral reprova (código 3) trecho parado > 2 s: caso apocalipse-seguranca (23/10/2026, 4ª vez).
++Roda o build_block.py de verdade, com config e saída numa pasta temporária."""
++import json, os, subprocess, sys, tempfile, unittest
++from pathlib import Path
++
++BUILD = Path(__file__).resolve().parents[1] / 'engine' / 'v2' / 'build_block.py'
++# 16 palavras, uma a cada 0,5 s: "p0" em 0 s, "p4" em 2 s… fim em 8 s
++FALA = [f'p{i}' for i in range(16)]
++
++
++def cinetica(*deixas):
++    return [{'type': 'cinetica', 'at': d, 'linhas': [{'t': 'X', 'at': d}]} for d in deixas]
++
++
++class StrictTrechoParado(unittest.TestCase):
++    def rodar(self, shots):
++        """(código de saída, avisos, validação) do build --strict de um bloco de uma cena."""
++        with tempfile.TemporaryDirectory() as d:
++            d = Path(d)
++            for p in ('blocos', 'docs', 'verification', 'align', 'assets', 'visual-v2'):
++                (d / p).mkdir()
++            (d / 'foto.png').write_bytes(b'\x89PNG fake')
++            (d / 'assets/avatar-pt-b01.mp4').write_bytes(b'x')
++
++            def grava(p, o):
++                (d / p).write_text(json.dumps(o))
++            grava('cfg.json', {'output': str(d), 'languages': ['pt'], 'profile_visual': 'viral', 'allow_cold_start': True})
++            grava('blocos/manifest.json', [{'language': 'pt', 'part': 1, 'scenes': [1]}])
++            grava('docs/lesson-pt.json', [{'speech': ' '.join(FALA), 'chapter': 'C', 'title': 'T'}])
++            grava('verification/transcript-pt-b01.json',
++                  {'words': [{'word': w, 'start': i * 0.5, 'end': i * 0.5 + 0.4} for i, w in enumerate(FALA)]})
++            grava('verification/blocos-downloads.json', {'pt-b01': {'duration': 8.0}})
++            grava('align/pt-b01.json', {'starts': [0.0]})
++            for sh in shots:
++                if sh['type'] == 'foto':
++                    sh['src'] = str(d / 'foto.png')
++            grava('visual-v2/pt-b01.json', {'scenes': {'1': {'shots': shots}}})
++            r = subprocess.run([sys.executable, str(BUILD), '1', '--strict'], capture_output=True, text=True,
++                               timeout=60, env=dict(os.environ, EXPLICAVIDEOS_CONFIG=str(d / 'cfg.json')))
++            rel = d / 'verification/build-v2-pt-b01.json'
++            self.assertTrue(rel.exists(), r.stdout + r.stderr)
++            rel = json.loads(rel.read_text())
++            return r.returncode, rel['warnings'], rel['validation']['ok']
++
++    def reprova(self, shots, trecho):
++        rc, avisos, ok = self.rodar(shots)
++        self.assertEqual((rc, ok), (3, False), avisos)
++        self.assertEqual(len(avisos), 1, avisos)
++        self.assertIn(trecho, avisos[0])
++
++    def passa(self, shots):
++        self.assertEqual(self.rodar(shots), (0, [], True))
++
++    def test_buraco_no_meio_reprova_e_deixa_no_buraco_resolve(self):
++        self.reprova(cinetica('p0', 'p3', 'p9', 'p12'), '3.0s sem mudança visual a partir de 1.5s')
++        self.passa(cinetica('p0', 'p3', 'p6', 'p9', 'p12'))
++
++    def test_marca_na_foto_conta_como_troca(self):
++        foto = {'type': 'foto', 'at': 'p3'}
++        resto = cinetica('p9', 'p12')
++        self.reprova(cinetica('p0') + [dict(foto)] + resto, '3.0s sem mudança visual')
++        self.passa(cinetica('p0') + [dict(foto, marcas=[{'at': 'p6', 'x': 0.2, 'y': 0.2, 'w': 0.3, 'h': 0.2}])] + resto)
++
++    def test_foto_de_leitura_pode_ficar_parada(self):
++        foto = {'type': 'foto', 'at': 'p3'}
++        self.reprova(cinetica('p0') + [dict(foto)] + cinetica('p13'), '5.0s sem mudança visual')
++        self.passa(cinetica('p0') + [dict(foto, leitura=True)] + cinetica('p13'))
++
++    def test_cauda_do_bignum_reprova_e_cinetica_na_cauda_resolve(self):
++        cena = cinetica('p0', 'p3', 'p6') + [{'type': 'bignum', 'at': 'p9', 'ate': 20}]
++        self.reprova(cena, '3.5s sem mudança visual a partir de 4.5s')
++        self.passa(cena + cinetica('p12'))
++
++
++if __name__ == '__main__':
++    unittest.main()

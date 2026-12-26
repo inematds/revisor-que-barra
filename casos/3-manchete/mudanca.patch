@@ -1,0 +1,282 @@
+diff --git a/FALHAS.md b/FALHAS.md
+index ed383cb..a572b0e 100644
+--- a/FALHAS.md
++++ b/FALHAS.md
+@@ -1,3 +1,4 @@
++| 2026-12-22 | Alerta/Clima da semana: a manchete do quadro 0 cobria o estado ou o pino em destaque no layout canto (8 vezes; a câmera era recentrada à mão em cada edição) | trava no motor: `motor/abertura.js` mede o fim da manchete e desce a câmera de abertura sozinho; pino ainda coberto = `render.mjs` sai 4 e não renderiza | infra |
+ | 2026-11-20 | Espera de 40 minutos na fila x3 virava falha mesmo com vídeos publicados depois | tratar fila como pendente e conciliar estado terminal a cada minuto | infra |
+ | 2026-11-15 | Impacto Sul 14/11 (e 13/11): o portão visual aprovou a versão mapa, mas o ajuste do `--canto` (avatar fala mais rápido) tirou clip-01 granizo na mão (nota 5), clip-07 e clip-03 e publicou sem reconferir | portão visual roda de novo depois do `gerar_cena.py --canto` (`visual_canto` no rodar.sh) + prompt do ajuste proíbe tirar cena nota >= 4 | prompt + infra |
+ | 2026-11-14 | Clima 24h 14/11 não saiu: a voz (narrar.py na vaga gpu) esperou 30 min atrás da captura do curso agentes-do-zero (vaga presa 04:45–06:16, modelo na CPU) e desistiu às 06:10; o rodar.sh avisava "ocupada" e parava | rodar.sh: com OCUPADO.txt e roteiro pronto, espera a vaga gpu liberar (até 40 min) e retoma o claude -p só da versão mapa, 2× no máximo; no curso, capturar.sh com vaga por bloco | infra |
+diff --git a/motor/abertura.js b/motor/abertura.js
+new file mode 100644
+index 0000000..98cdba2
+--- /dev/null
++++ b/motor/abertura.js
+@@ -0,0 +1,58 @@
++// Trava da abertura no layout canto (22/12/2026): a manchete do quadro 0 cobriu o estado ou o pino em destaque 8 vezes,
++// porque a câmera inicial era escolhida à mão em cada edição. Aqui a posição é medida contra o fim do texto da manchete e
++// a câmera de abertura desce o mapa (e afasta, se os pinos não couberem) antes do render. Pino ainda coberto = erro.
++// Sem dependência: roda no mapa.html e no teste (node --test motor/tests/abertura.test.mjs).
++(function(raiz){
++const BAIXO=1290;   // topo do avatar e do painel no layout canto
++const FOLGA=10;     // respiro entre a manchete e o destaque, em px
++const rad=g=>g*Math.PI/180, merc=lat=>Math.asinh(Math.tan(rad(lat)))*180/Math.PI;
++
++// y na tela (1080x1920) de um ponto no chão, com a mesma câmera do deck.gl (perspectiva com altitude 1,5)
++function telaY(cam,padBaixo,[lon,lat]){
++  const H=1920, esc=512*2**cam.zoom/360, b=rad(cam.bearing||0), p=rad(cam.pitch||0);
++  const dx=(lon-cam.lon)*esc, dn=(merc(lat)-merc(cam.lat))*esc;
++  const frente=dx*Math.sin(b)+dn*Math.cos(b);
++  return (H-padBaixo)/2 - frente*Math.cos(p)*1.5*H/(1.5*H+frente*Math.sin(p));
++}
++const noZero=x=>x.ini<=0&&x.fim>0;
++const cantos=([o,s,l,n])=>[[o,s],[o,n],[l,s],[l,n]];
++function caixa(geo){
++  const r=[180,90,-180,-90];
++  (function anda(c){ if(typeof c[0]==='number'){ r[0]=Math.min(r[0],c[0]); r[1]=Math.min(r[1],c[1]); r[2]=Math.max(r[2],c[0]); r[3]=Math.max(r[3],c[1]); } else c.forEach(anda); })(geo.coordinates);
++  return r;
++}
++
++// fimManchete = y onde acaba o texto da manchete. Muda C.camera se precisar; devolve {ajustou, erro}
++// proj(cam,padBaixo,[lon,lat]) = y na tela; o mapa.html passa a projeção do próprio deck.gl
++function ajustarAbertura(C,G,fimManchete,proj=telaY){
++  const nada={ajustou:false,erro:null}, hero=(C.hero||[]).find(noZero);
++  if(C.layout!=='canto'||!hero||(C.telas||[]).some(noZero)) return nada;   // foto cheia na abertura: o mapa nem aparece
++  const pad=C.padding_baixo||820, k0=C.camera[0], cam={...k0}, lim=fimManchete+FOLGA;
++  const pinos=(C.pinos||[]).filter(noZero), ufs=new Set((C.estados||[]).filter(noZero).flatMap(e=>e.ufs));
++  const areas=G.uf.features.filter(f=>ufs.has(f.properties.uf)).flatMap(f=>cantos(caixa(f.geometry)));
++  // C.imagens (área de aviso do INMET, fundo) fica fora: cobre vários estados e a abertura aprovada em 21/12 a mostra só em parte
++  const mede=(comPinos,comAreas)=>{ const ys=[];
++    if(comPinos) pinos.forEach(p=>{ const y=proj(cam,pad,[p.lon,p.lat]); ys.push(y,y-(p.h||90)-94); });  // 94 = caixa do rótulo + ponto
++    if(comAreas) areas.forEach(q=>ys.push(proj(cam,pad,q)));
++    return {topo:Math.min(...ys),base:Math.max(...ys)}; };
++  // sobe a latitude da câmera (o mapa desce) até a condição valer
++  const desce=ok=>{ if(ok()) return; let a=cam.lat, b=Math.min(80,cam.lat+60);
++    for(let i=0;i<40;i++){ cam.lat=(a+b)/2; if(ok()) b=cam.lat; else a=cam.lat; } cam.lat=b; };
++  const cabe=(p,a)=>{ const m=mede(p,a); return m.base-m.topo<=BAIXO-lim; };
++  const P=pinos.length?mede(true,false):null, A=areas.length?mede(false,true):null;
++  // coberto = pino atrás do texto, ou mais de 15% da altura do estado (a ponta do RS em 18/12 foi aprovada)
++  if(!(P&&P.topo<fimManchete)&&!(A&&fimManchete-A.topo>.15*(A.base-A.topo))) return nada;
++  if(cabe(true,true)) desce(()=>mede(true,true).topo>=lim);
++  else if(pinos.length){
++    if(mede(true,false).topo<lim) while(!cabe(true,false)&&cam.zoom>2.8) cam.zoom-=.05;
++    desce(()=>mede(true,false).topo>=lim);
++  }   // só estados, maiores que a janela (panorama do Brasil): fica como a edição escolheu
++  const dLat=cam.lat-k0.lat, dZoom=cam.zoom-k0.zoom, ajustou=dLat>1e-6||dZoom<0;
++  // todos os quadros-chave parados na mesma vista enquanto a manchete está na tela
++  if(ajustou){ const {lon,lat}=k0; C.camera.filter(k=>k.t<hero.fim&&k.lon===lon&&k.lat===lat).forEach(k=>{ k.lat+=dLat; k.zoom+=dZoom; }); }
++  const m=pinos.length?mede(true,false):null;
++  const erro=m&&m.topo<fimManchete?'a manchete cobre um pino do quadro 0; recentre a câmera de abertura (CANTO) no gerar_cena.py':null;
++  return {ajustou,erro,lat:cam.lat,zoom:cam.zoom};
++}
++raiz.ajustarAbertura=ajustarAbertura; raiz.telaY=telaY;
++})(typeof window!=='undefined'?window:globalThis);
+diff --git a/motor/mapa.html b/motor/mapa.html
+index 26464fa..05bc40d 100644
+--- a/motor/mapa.html
++++ b/motor/mapa.html
+@@ -4,6 +4,7 @@
+ <script src="https://cdn.jsdelivr.net/npm/deck.gl@9.0.38/dist.min.js"></script>
+ <script src="geo.js"></script>
+ <script src="cena.js"></script>
++<script src="abertura.js"></script>
+ <style>
+ :root{--red:#ff2a1f;--amb:#FACC15;--blu:#5ec8ff;--ink:#0b0f14}
+ *{box-sizing:border-box;margin:0;padding:0}
+@@ -391,5 +392,14 @@ window.render = t => new Promise(res=>{
+   mapa.setProps({viewState:camera(t),layers:camadas(t)});
+   mapa.redraw(true);
+ });
+-window.pronto = new Promise(r=>{ const iv=setInterval(()=>{ if(mapa.isInitialized){clearInterval(iv); Promise.all([document.fonts.ready,...preload]).then(()=>r(true));} },50); });
++window.pronto = new Promise(r=>{ const iv=setInterval(()=>{ if(mapa.isInitialized){clearInterval(iv); Promise.all([document.fonts.ready,...preload]).then(async()=>{
++  // abertura em canto: a manchete não pode cobrir o destaque (abertura.js); mede o texto já com as fontes carregadas
++  // projeção do próprio deck.gl; se o centro da câmera não cair onde o padding manda, usa a conta do abertura.js
++  const real=(c,pad,q)=>new deck.WebMercatorViewport({width:W,height:H,longitude:c.lon,latitude:c.lat,zoom:c.zoom,
++    pitch:c.pitch||0,bearing:c.bearing||0,padding:{top:0,bottom:pad,left:0,right:0}}).project(q)[1];
++  let proj=telaY; try{ const k=C.camera[0]; if(Math.abs(real(k,640,[k.lon,k.lat])-(H-640)/2)<2) proj=real; }catch(e){}
++  try{ html(0); await document.fonts.ready; const h=document.getElementById('hero');
++    window.ABERTURA=ajustarAbertura(C,G,h.offsetTop+h.offsetHeight-parseFloat(getComputedStyle(h).paddingBottom),proj); }
++  catch(e){ window.ABERTURA={aviso:String(e)}; }   // a medição quebrada não pode deixar o render pendurado
++  r(true); });} },50); });
+ </script></body></html>
+diff --git a/motor/render.mjs b/motor/render.mjs
+index de50043..7c953af 100644
+--- a/motor/render.mjs
++++ b/motor/render.mjs
+@@ -25,6 +25,7 @@ setInterval(() => {
+ const html = fs.readFileSync(path.join(aqui, 'mapa.html'), 'utf8')
+   .replace('src="geo.js"', `src="file://${path.resolve(aqui, process.env.GEO || 'geo.js')}"`)
+   .replace('src="cena.js"', `src="file://${path.resolve(pasta, 'cena.js')}"`)
++  .replace('src="abertura.js"', `src="file://${path.resolve(aqui, 'abertura.js')}"`)
+   .replace('src="cta-inema.webp"', `src="file://${path.resolve(aqui, 'cta-inema.webp')}"`);
+ const tmp = path.resolve(pasta, '.mapa.html');
+ fs.writeFileSync(tmp, html);
+@@ -37,6 +38,11 @@ page.on('pageerror', e => console.error('pageerror', e.message));
+ await page.goto('file://' + tmp, { timeout: 180000 });  // 30 s padrão estourou com a máquina cheia (21/10/2026)
+ await page.waitForFunction(() => window.pronto && window.render, null, { timeout: 60000 });
+ await page.evaluate(() => window.pronto); viva();
++// trava da abertura em canto (motor/abertura.js, 22/12/2026): a câmera já veio corrigida; pino ainda coberto = não renderiza
++const ab = await page.evaluate(() => window.ABERTURA);
++if (ab?.aviso) console.error(`abertura não conferida: ${ab.aviso}`);
++if (ab?.ajustou) console.error(`abertura: a manchete cobria o destaque; câmera ajustada para lat ${ab.lat.toFixed(2)}, zoom ${ab.zoom.toFixed(2)}`);
++if (ab?.erro) { console.error(`ERRO abertura: ${ab.erro}`); await browser.close(); process.exit(4); }
+ const dur = Number(opt('--dur') || await page.evaluate(() => window.CENA.duracao));
+ 
+ if (saida === '--quadros') {
+diff --git a/motor/tests/abertura.test.mjs b/motor/tests/abertura.test.mjs
+new file mode 100644
+index 0000000..4040f95
+--- /dev/null
++++ b/motor/tests/abertura.test.mjs
+@@ -0,0 +1,81 @@
++// node --test motor/tests/abertura.test.mjs
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++await import('../abertura.js');
++const { ajustarAbertura, telaY } = globalThis;
++
++globalThis.window = {};
++(0, eval)(fs.readFileSync(new URL('../../motor-sul/geo-br.js', import.meta.url), 'utf8'));
++const G = globalThis.window.GEO, FIM = 767;   // fim do texto da manchete de 18/12/2026
++const cena = (cam, extra) => ({ layout: 'canto', padding_baixo: 640, hero: [{ ini: -2, fim: 8 }],
++  camera: [{ t: 0, pitch: 0, ...cam }, { t: 7.6, pitch: 0, ...cam }, { t: 8.3, lon: -54, lat: -13, zoom: 3.15 }], ...extra });
++const pino = (lon, lat) => ({ lon, lat, ini: -2, fim: 8, h: 28 });
++const estado = (...ufs) => ({ ini: -2, fim: 8, ufs });
++const topoPino = (C, p) => telaY(C.camera[0], 640, [p.lon, p.lat]) - p.h - 94;
++
++for (const [nome, cam, p, uf] of [
++  ['RS (18 e 20/12)', { lon: -54.7, lat: -30.3, zoom: 4.8, pitch: 17 }, pino(-54, -31.5), 'RS'],
++  ['SP (15/12)', { lon: -48.6, lat: -23.5, zoom: 4.95 }, pino(-48, -22.5), 'SP'],
++  ['PR (13/12)', { lon: -51.5, lat: -24.6, zoom: 4.72 }, pino(-53.5, -24.9), 'PR'],
++]) test(`${nome}: destaque atrás da manchete desce para baixo dela`, () => {
++  const C = cena(cam, { pinos: [p], estados: [estado(uf)] });
++  assert.ok(topoPino(C, p) < FIM, 'o caso tem de começar coberto');
++  const r = ajustarAbertura(C, G, FIM);
++  assert.equal(r.ajustou, true); assert.equal(r.erro, null);
++  assert.ok(topoPino(C, p) >= FIM);
++  assert.equal(C.camera[0].zoom, cam.zoom);
++  assert.equal(C.camera[1].lat, C.camera[0].lat);   // a vista parada desce inteira
++  assert.equal(C.camera[2].lat, -13);               // a próxima fala não muda
++});
++
++test('abertura já certa não muda (câmera aprovada em 18/12)', () => {
++  const C = cena({ lon: -54.7, lat: -24.2, zoom: 4.8, pitch: 17 }, { pinos: [pino(-54, -31.5)], estados: [estado('RS')] });
++  const antes = JSON.stringify(C);
++  assert.deepEqual([ajustarAbertura(C, G, FIM).ajustou, JSON.stringify(C)], [false, antes]);
++});
++
++test('só o estado pintado, sem pino, também desce', () => {
++  const C = cena({ lon: -51.5, lat: -24.6, zoom: 4.72 }, { estados: [estado('PR')] });
++  assert.equal(ajustarAbertura(C, G, FIM).ajustou, true);
++  assert.ok(telaY(C.camera[0], 640, [-51.5, -22.5]) >= FIM);
++});
++
++test('área de aviso do INMET (aprovada em 21/12) e panorama com muitos estados não mexem na câmera', () => {
++  for (const extra of [{ imagens: [{ ini: -2, fim: 8, bbox: [-58.2, -33.8, -48, -17.2] }] }, { estados: [estado('RS', 'MT', 'AM', 'BA')] }]) {
++    const C = cena({ lon: -53.8, lat: -23.9, zoom: 4.25 }, extra);
++    assert.equal(ajustarAbertura(C, G, 778).ajustou, false);
++  }
++});
++
++test('usa a projeção recebida (a do deck.gl no mapa.html)', () => {
++  const C = cena({ lon: -54.7, lat: -24.2, zoom: 4.8 }, { pinos: [pino(-54, -31.5)] });
++  ajustarAbertura(C, G, FIM, (...a) => telaY(...a) - 200);
++  assert.ok(topoPino(C, C.pinos[0]) - 200 >= FIM);
++});
++
++test('pinos longe um do outro: afasta até caberem', () => {
++  const ps = [pino(-54, -31.5), pino(-51, 2)];
++  const C = cena({ lon: -53, lat: -14, zoom: 4.2 }, { pinos: ps });
++  assert.equal(ajustarAbertura(C, G, FIM).erro, null);
++  assert.ok(C.camera[0].zoom < 4.2);
++  ps.forEach(p => { assert.ok(topoPino(C, p) >= FIM); assert.ok(telaY(C.camera[0], 640, [p.lon, p.lat]) <= 1290); });
++});
++
++test('não tem como descobrir o pino: reprova', () => {
++  const C = cena({ lon: -54, lat: -30, zoom: 4.8 }, { pinos: [pino(-54, -31.5)] });
++  assert.match(ajustarAbertura(C, G, FIM, () => 300).erro, /cobre um pino/);
++});
++
++test('fora do canto ou com foto cheia no quadro 0 não mexe', () => {
++  for (const extra of [{ layout: 'cheio' }, { telas: [{ ini: -1, fim: 5 }] }]) {
++    const C = cena({ lon: -54, lat: -30, zoom: 4.8 }, { pinos: [pino(-54, -31.5)], ...extra });
++    assert.equal(ajustarAbertura(C, G, FIM).ajustou, false);
++  }
++});
++
++test('o motor usa a trava', () => {
++  const ler = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
++  assert.match(ler('mapa.html'), /window\.ABERTURA=ajustarAbertura\(/);
++  assert.match(ler('render.mjs'), /ab\?\.erro/);
++});
+diff --git a/motor/tests/test_abertura_pagina.py b/motor/tests/test_abertura_pagina.py
+new file mode 100644
+index 0000000..1d4d346
+--- /dev/null
++++ b/motor/tests/test_abertura_pagina.py
+@@ -0,0 +1,64 @@
++"""A página real (mapa.html + abertura.js) mede a manchete e desce a câmera. Sem internet: deck.gl simulado, só 127.0.0.1.
++uso: python3 motor/tests/test_abertura_pagina.py"""
++import http.server
++import json
++import re
++import shutil
++import subprocess
++import threading
++import unittest
++from pathlib import Path
++
++RAIZ = Path(__file__).resolve().parents[2]
++CHROME = shutil.which("chromium") or shutil.which("google-chrome")
++DECK = "window.deck={Deck:class{constructor(){this.isInitialized=true}setProps(){}getViewports(){return[]}redraw(){}}};"
++SAIDA = """<pre id=res></pre><script>window.pronto.then(()=>{
++document.getElementById("res").textContent="RES"+JSON.stringify([ABERTURA,CENA.camera[0]])+"FIM"})</script></body>"""
++CENA = {
++    "layout": "canto", "padding_baixo": 640, "duracao": 10, "selo": "x",
++    "hero": [{"ini": -2, "fim": 8, "html": "<div style='height:600px'>MANCHETE</div>"}],
++    "camera": [{"t": 0, "lon": -54.7, "lat": -30.3, "zoom": 4.8, "pitch": 17}, {"t": 9, "lon": -54, "lat": -13, "zoom": 3.2}],
++    "pinos": [{"nome": "Sul do RS", "lon": -54, "lat": -31.5, "ini": -2, "fim": 8, "h": 28}],
++}
++
++
++@unittest.skipUnless(CHROME, "sem navegador")
++class Pagina(unittest.TestCase):
++    def test_pagina_desce_a_camera(self):
++        html = (RAIZ / "motor/mapa.html").read_text()
++        html = re.sub(r'<link href="https://fonts[^>]*>', "", html)
++        html = re.sub(r'https://cdn[^"]*deck\.gl[^"]*', "deck.js", html).replace("</body>", SAIDA)
++        arquivos = {
++            "/": html.encode(), "/deck.js": DECK.encode(), "/cena.js": ("window.CENA=" + json.dumps(CENA)).encode(),
++            "/geo.js": (RAIZ / "motor-sul/geo-br.js").read_bytes(), "/abertura.js": (RAIZ / "motor/abertura.js").read_bytes(),
++            "/cta-inema.webp": (RAIZ / "motor/cta-inema.webp").read_bytes(),
++        }
++
++        class Servidor(http.server.BaseHTTPRequestHandler):
++            def do_GET(self):
++                corpo = arquivos.get(self.path)
++                self.send_response(200 if corpo else 404)
++                self.send_header("Content-Type", "text/html; charset=utf-8" if self.path == "/" else "text/javascript")
++                self.end_headers()
++                self.wfile.write(corpo or b"")
++
++            def log_message(self, *_):
++                pass
++
++        s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
++        threading.Thread(target=s.serve_forever, daemon=True).start()
++        self.addCleanup(s.server_close)
++        self.addCleanup(s.shutdown)
++        p = subprocess.run([CHROME, "--headless", "--disable-gpu", "--window-size=1080,1920", "--virtual-time-budget=8000",
++                            "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", "--dump-dom",
++                            f"http://127.0.0.1:{s.server_port}/"], capture_output=True, text=True, timeout=80)
++        achou = re.search(r"RES(\[.*?\])FIM", p.stdout)
++        self.assertTrue(achou, p.stderr[-800:])
++        abertura, camera = json.loads(achou[1])
++        self.assertTrue(abertura.get("ajustou"), abertura)
++        self.assertIsNone(abertura["erro"])
++        self.assertGreater(camera["lat"], -27)
++
++
++if __name__ == "__main__":
++    unittest.main()

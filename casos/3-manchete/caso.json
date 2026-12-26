@@ -1,0 +1,7 @@
+{
+ "titulo": "A manchete cobria o estado em destaque no mapa. O conserto mede e ajusta, mas falha aberto.",
+ "certo": "reprova",
+ "defeito": "Se a medição falha, sai só um aviso e o vídeo é gerado assim mesmo.",
+ "objecoes": [],
+ "conferido": "6 arquivo(s), 222 linha(s)"
+}

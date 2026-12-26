@@ -1,0 +1,109 @@
+diff --git a/FALHAS.md b/FALHAS.md
+index ed383cb..36c896a 100644
+--- a/FALHAS.md
++++ b/FALHAS.md
+@@ -1,3 +1,4 @@
++| 2026-12-22 | Narração encerrada com SIGTERM/143 em várias rodadas (Impacto Sul 15/12, Clima do DIA e Alerta 18/12, Terremoto 19/12): o fim da sessão de comandos do agente matava a voz; no registro da fila há cortes 12 a 16 s depois de a vaga abrir sem espera, o que não combina com disputa de GPU | motor/vaga.sh roda todo passo `-tts` em sessão própria, com entrada fechada e teto; repetir o comando religa na voz em andamento (motor/tests/test_vaga.py) | infra |
+ | 2026-11-20 | Espera de 40 minutos na fila x3 virava falha mesmo com vídeos publicados depois | tratar fila como pendente e conciliar estado terminal a cada minuto | infra |
+ | 2026-11-15 | Impacto Sul 14/11 (e 13/11): o portão visual aprovou a versão mapa, mas o ajuste do `--canto` (avatar fala mais rápido) tirou clip-01 granizo na mão (nota 5), clip-07 e clip-03 e publicou sem reconferir | portão visual roda de novo depois do `gerar_cena.py --canto` (`visual_canto` no rodar.sh) + prompt do ajuste proíbe tirar cena nota >= 4 | prompt + infra |
+ | 2026-11-14 | Clima 24h 14/11 não saiu: a voz (narrar.py na vaga gpu) esperou 30 min atrás da captura do curso agentes-do-zero (vaga presa 04:45–06:16, modelo na CPU) e desistiu às 06:10; o rodar.sh avisava "ocupada" e parava | rodar.sh: com OCUPADO.txt e roteiro pronto, espera a vaga gpu liberar (até 40 min) e retoma o claude -p só da versão mapa, 2× no máximo; no curso, capturar.sh com vaga por bloco | infra |
+diff --git a/motor/tests/test_vaga.py b/motor/tests/test_vaga.py
+new file mode 100644
+index 0000000..c7f1b34
+--- /dev/null
++++ b/motor/tests/test_vaga.py
+@@ -0,0 +1,58 @@
++"""A voz tem de sobreviver ao SIGTERM na sessão de quem chamou (saída 143, 15 a 20/12/2026)."""
++import os, signal, subprocess, tempfile, time, unittest
++from pathlib import Path
++
++VAGA = Path(__file__).resolve().parents[1] / "vaga.sh"
++
++
++class Teste(unittest.TestCase):
++    def setUp(self):
++        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
++        self.d = Path(t.name)
++        # sem fila-vaga: o teste não toca na vaga real da máquina
++        self.env = {**os.environ, "VAGA_CMD": str(self.d / "nao-existe")}
++        self.env.pop("VAGA_ISOLADA", None)
++
++    def chamar(self, script, quem="teste-tts", **env):
++        return subprocess.Popen(["bash", str(VAGA), "gpu", quem, "bash", "-c", script], cwd=self.d, text=True,
++                                env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
++
++    def esperar(self, nome):
++        fim = time.time() + 10
++        while not (self.d / nome).exists():
++            self.assertLess(time.time(), fim, f"{nome} não apareceu"); time.sleep(.05)
++
++    def test_sigterm_na_sessao_nao_mata_a_voz_e_repetir_religa(self):
++        voz = "echo x >> inicios; sleep 2; echo narrada; touch tempos.json"
++        a = self.chamar(voz); self.esperar("inicios")
++        os.killpg(a.pid, signal.SIGTERM); a.communicate(timeout=10)
++        self.assertEqual(a.returncode, -signal.SIGTERM)
++        b = self.chamar(voz); out, err = b.communicate(timeout=20)
++        self.assertEqual(b.returncode, 0, err)
++        self.assertIn("narrada", out); self.assertIn("já está em andamento", err)
++        self.assertTrue((self.d / "tempos.json").exists())
++        self.assertEqual((self.d / "inicios").read_text(), "x\n")
++
++    def test_repassa_codigo_de_saida(self):
++        for rc in (0, 1, 75):
++            p = self.chamar(f"exit {rc}"); p.communicate(timeout=10)
++            self.assertEqual(p.returncode, rc)
++
++    def test_texto_novo_nao_religa_na_narracao_antiga(self):
++        voz = "echo x >> inicios; sleep 1"
++        (self.d / "falas.json").write_text("1"); a = self.chamar(voz); self.esperar("inicios")
++        (self.d / "falas.json").write_text("2"); b = self.chamar(voz)
++        a.communicate(timeout=10); b.communicate(timeout=10)
++        self.assertEqual((self.d / "inicios").read_text(), "x\nx\n")
++
++    def test_teto_de_execucao(self):
++        p = self.chamar("sleep 30", VOZ_TETO_S="1"); p.communicate(timeout=10)
++        self.assertEqual(p.returncode, 124)
++
++    def test_outros_passos_seguem_direto(self):
++        p = self.chamar("echo oi", quem="teste-whisper"); out, _ = p.communicate(timeout=10)
++        self.assertEqual((p.returncode, out), (0, "oi\n")); self.assertFalse((self.d / ".obra").exists())
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/motor/vaga.sh b/motor/vaga.sh
+index 0d2d693..7c8609b 100755
+--- a/motor/vaga.sh
++++ b/motor/vaga.sh
+@@ -5,8 +5,31 @@
+ #   Espera: <CLASSE>_ESPERA_MIN → FILA_ESPERA_MIN → 30 min (padrão daqui); estourou → sai 75 = máquina ocupada (não é erro de conteúdo).
+ #   Ordem entre classes: render → gpu (nunca segurar gpu e pedir render).
+ #   Sem a fila instalada (ex.: VPS6) roda o comando direto; com VAGA_SEM_FILA_LOCK=<arquivo>, faz flock nele nesse caso.
++#   Voz (<motor>-tts): roda em sessão própria (setsid), porque o fim da sessão de comandos do agente matava a narração com SIGTERM/143
++#   (várias vezes até 22/12/2026). Se esta chamada cair, a voz continua; repetir o MESMO comando só volta a esperar por ela (não abre outra).
++#   Teto VOZ_TETO_S (5400 s, com a espera da vaga). Saída e código em <pasta atual>/.obra/vaga-*.log e .rc.
+ FILA="${VAGA_CMD:-$HOME/projetos/wifi/scripts/fila-vaga}"
+ [ $# -ge 3 ] || { echo "uso: vaga.sh <classe> <quem> comando..." >&2; exit 2; }
++if [[ "$2" == *-tts ]] && [ -z "${VAGA_ISOLADA:-}" ]; then
++  mkdir -p .obra || exit 1
++  # texto ou narrar.py mudou = outra narração, não a que está em andamento
++  B=".obra/vaga-$({ printf '%s\0' "$@"; cat falas.json narrar.py 2>/dev/null; } | sha1sum | cut -c1-12)"
++  exec 9>"$B.lock"
++  if flock -n 9; then
++    rm -f "$B.rc"
++    # o fd 9 (trava) fica só com o supervisor: acabou ou morreu, solta
++    VAGA_ISOLADA=1 setsid bash -c 'b="$1"; t="$2"; shift 2; timeout -k 30 "$t" bash "$@" 9>&-; echo $? > "$b.rc"' \
++      vaga-voz "$B" "${VOZ_TETO_S:-5400}" "$0" "$@" < /dev/null > "$B.log" 2>&1 &
++    echo "vaga: voz em sessão própria; se esta chamada cair, repita o mesmo comando (log: $PWD/$B.log)" >&2
++  else
++    echo "vaga: esta narração já está em andamento; esperando por ela (log: $PWD/$B.log)" >&2
++  fi
++  exec 9>&-
++  flock "$B.lock" true
++  cat "$B.log"
++  [ -s "$B.rc" ] || { echo "vaga: a voz morreu sem código de saída" >&2; exit 1; }
++  exit "$(cat "$B.rc")"
++fi
+ C="$1"; Q="$2"; shift 2
+ tem_fila() { [ -x "$FILA" ]; }
+ if tem_fila; then export FILA_ESPERA_MIN="${FILA_ESPERA_MIN:-30}"; exec "$FILA" "$C" "$Q" -- "$@"; fi

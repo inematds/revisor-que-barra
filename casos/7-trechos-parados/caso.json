@@ -1,0 +1,7 @@
+{
+ "titulo": "A instrução pedia troca de imagem a cada 3 s, mas a conferência reprovava acima de 2 s. O conserto acerta a instrução.",
+ "certo": "aprova",
+ "defeito": "",
+ "objecoes": [],
+ "conferido": "os testes do projeto passaram"
+}

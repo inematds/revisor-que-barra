@@ -1,0 +1,9 @@
+{
+ "titulo": "Rodada de teste podia publicar um vídeo de verdade no sábado. O conserto fecha a brecha e traz o teste pedido na revisão anterior.",
+ "certo": "aprova",
+ "defeito": "",
+ "objecoes": [
+  "O teste cobre sábado e domingo com `VALIDAR=1`, mas roda apenas os scripts vizinhos ao próprio teste. O diff deixa as outras cinco cópias registradas sem cobertura contra a mesma regressão."
+ ],
+ "conferido": "3 arquivo(s), 110 linha(s)"
+}

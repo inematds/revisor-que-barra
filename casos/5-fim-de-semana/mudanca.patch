@@ -1,0 +1,138 @@
+diff --git a/FALHAS.md b/FALHAS.md
+index 0a85751..73a2b5a 100644
+--- a/FALHAS.md
++++ b/FALHAS.md
+@@ -2,6 +2,7 @@
+ 
+ | data | o que quebrou | menor correção | prompt \| infra |
+ |---|---|---|---|
++| 22/12/2026 | rodada de teste com `SEM_BOT=1` no sábado ou domingo ainda publicaria o vídeo longo no YouTube (a correção de 16/12 só cobria `VALIDAR=1`) | `auto/rodar.sh`: `SEM_BOT` também passa `SEM_YT=1` ao `longo.sh`; `auto/teste_rodar_sem_yt.py` cobre os dois modos aqui e o `VALIDAR=1` também nas cópias dos cinco projetos irmãos | infra |
+ | 16/12/2026 | diário de 15/12 reprovado com 4 assuntos (mínimo 5): o dia não rendia o quinto na primeira escrita | `auto/rodar.sh`: diário com meta 5 e piso 3 (dono); o corte por excesso de palavras passa a olhar a contagem real de assuntos | prompt |
+ | 16/12/2026 | rodada de teste (`VALIDAR=1`) no sábado ou domingo publicaria o vídeo longo no YouTube: só o curto recebia o `SEM_YT` (achado na revisão do playbook do imobviral) | `auto/rodar.sh`: `VALIDAR` passa `SEM_YT=1` também ao `longo.sh` | infra |
+ | 2026-11-28 | curto perto do teto (até 415 de 420 palavras); nos nichos irmãos o estouro derrubou o vídeo do dia: 19 falas × ~23 palavras não cabem em 400, e a correção só dizia "passou" | pedido de 280 a 350 palavras e até 18 por fala; ao estourar, a correção mostra as falas mais longas e tira o último assunto (aceita 4) | prompt |
+diff --git a/auto/rodar.sh b/auto/rodar.sh
+index 83fdd11..66ff2d1 100755
+--- a/auto/rodar.sh
++++ b/auto/rodar.sh
+@@ -225,7 +225,7 @@ $(cat "$EL/checar.log")" || true
+     fi
+     if grep -qx ok "$EL/checar.log"; then
+       if [ "${SEM_AVATAR:-}" = 1 ]; then echo "longo: roteiro ok (teste sem avatar, não renderiza)"
+-      else env ${VALIDAR:+SEM_YT=1} bash "$RAIZ/auto/longo.sh" "$EL" "$MODO · LONGO · $DATA_BR" > "$EL/longo.log" 2>&1 \
++      else env ${VALIDAR:+SEM_YT=1} ${DRY:+SEM_YT=1} bash "$RAIZ/auto/longo.sh" "$EL" "$MODO · LONGO · $DATA_BR" > "$EL/longo.log" 2>&1 \
+         || { [ "$?" = 75 ] && aviso_longo "longo não saiu: máquina ocupada ($(grep -h OCUPADO "$EL/longo.log" | tail -1))" || aviso_longo "longo falhou: $(grep -h ERRO "$EL/longo.log" | tail -1)"; }; fi
+     else aviso_longo "roteiro longo reprovado na conferência: $(grep PROBLEMA "$EL/checar.log" | head -3)"; fi
+   fi
+diff --git a/auto/teste_rodar_sem_yt.py b/auto/teste_rodar_sem_yt.py
+new file mode 100644
+index 0000000..09d1733
+--- /dev/null
++++ b/auto/teste_rodar_sem_yt.py
+@@ -0,0 +1,107 @@
++#!/usr/bin/env python3
++"""Rodada de teste (VALIDAR=1 ou SEM_BOT=1) nunca publica no YouTube, nem o curto nem o LONGO de sábado/domingo.
++
++uso: python3 auto/teste_rodar_sem_yt.py
++Roda o rodar.sh, o longo.sh e o publicar.sh de verdade numa pasta temporária, com HOME temporário e tudo que é
++externo ou pesado (coleta, IA, HeyGen, render, bot, yt-pubx) trocado por programas falsos. Nada sai da máquina.
++O VALIDAR=1 é conferido também nas cópias dos projetos irmãos (só leitura, em ~/projetos ou $PROJETOS_DIR);
++irmão que não está nesta máquina aparece como "skipped".
++"""
++import os
++import shutil
++import subprocess
++import tempfile
++import unittest
++from pathlib import Path
++
++AUTO = Path(__file__).resolve().parent
++PROJETOS = Path(os.environ.get("PROJETOS_DIR") or Path.home() / "projetos")
++IRMAOS = ("contaviral", "finviral", "futviral", "imobviral", "saudeviral")  # cópias do rodar.sh com a mesma falha (12/2026)
++SABADO, DOMINGO = "2026-12-19", "2026-12-20"
++
++OK_SH = "#!/bin/bash\nexit 0\n"
++FALSOS = {  # caminho dentro do projeto temporário → conteúdo
++    "coleta/listar.py": "import sys\nopen(sys.argv[3], 'w').write('Canal\\t20261218\\tvid1\\t600\\t1000\\tx\\ty\\n')\n",
++    "coleta/transcrever.sh": '#!/bin/bash\nfor i in "$@"; do mkdir -p "$TX/$i"; echo oi > "$TX/$i/transcript.txt"; done\n',
++    "auto/usados.py": "",
++    "auto/roteiro.md": "curto\n",
++    "auto/roteiro-longo.md": "longo\n",
++    "auto/roteiro_ia.py": "for n in ('roteiro.json', 'base.md', 'legenda.txt'): open(n, 'w').write('{}\\n')\n",
++    "auto/checar.py": "print('ok')\n",
++    "motor/avatar_heygen.sh": OK_SH,
++    "motor/gerar_cena.py": "",
++    "motor/gerar_cena_longo.py": "",
++    "motor/vaga.sh": '#!/bin/bash\nshift 2\nexec "$@"\n',
++    "motor/compor_avatar.sh": '#!/bin/bash\necho v > "$2"\n',
++    "motor/compor_longo.sh": '#!/bin/bash\necho v > "$2"\n',
++    "motor/assets/cta.jpg": "",
++    "motor/assets/avatar-teste.jpg": "",
++}
++COMANDOS = {  # programas falsos na frente do PATH
++    "systemd-run": '#!/bin/bash\nwhile [ "$1" != timeout ]; do shift; done\nexec "$@"\n',
++    "curl": OK_SH,
++    "node": OK_SH,
++    "ffprobe": "#!/bin/bash\necho 1080\n",
++}
++
++
++def grava(p, txt):
++    p.parent.mkdir(parents=True, exist_ok=True)
++    p.write_text(txt)
++    p.chmod(0o755)
++
++
++class RodadaDeTesteNaoPublica(unittest.TestCase):
++    def rodar(self, modo, dia, auto=AUTO, **extra):
++        """Devolve os vídeos que chegaram ao yt-pubx (falso)."""
++        with tempfile.TemporaryDirectory() as tmp:
++            raiz, casa = Path(tmp) / "advviral", Path(tmp) / "casa"
++            for nome, txt in FALSOS.items():
++                grava(raiz / nome, txt)
++            for nome in ("rodar.sh", "longo.sh", "publicar.sh"):
++                shutil.copy(auto / nome, raiz / "auto" / nome)
++            # o publicar.sh põe ~/.npm-global/bin na frente do PATH: os falsos moram lá
++            bin_ = casa / ".npm-global/bin"
++            for nome, txt in COMANDOS.items():
++                grava(bin_ / nome, txt)
++            chamadas = Path(tmp) / "youtube.txt"
++            grava(casa / "projetos/yt-pubx/yt-pubx",
++                  f'#!/bin/bash\nbasename "$2" >> "{chamadas}"\necho https://youtu.be/FALSO\n')
++            # ambiente limpo: nenhuma variável da sessão (SEM_YT, RADAR_VIRAL…) decide o resultado
++            env = {"HOME": str(casa), "PATH": f"{bin_}:{os.environ['PATH']}", "TX": str(Path(tmp) / "tx"), **extra}
++            r = subprocess.run(["bash", str(raiz / "auto/rodar.sh"), modo, dia], env=env, timeout=120,
++                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
++            logs = "\n".join(p.read_text() for p in raiz.glob("edicoes/*/*.log"))
++            self.assertEqual(r.returncode, 0, r.stderr + logs)
++            # o longo tem de ter chegado ao fim: senão "não publicou" não prova nada
++            self.assertTrue(list(raiz.glob("edicoes/*-longo/video-longo.mp4")), "o longo não rodou\n" + logs)
++            return sorted(chamadas.read_text().split()) if chamadas.exists() else []
++
++    def test_rodada_normal_publica_os_dois(self):
++        # controle: prova que o yt-pubx falso enxerga a publicação do curto e do longo
++        self.assertEqual(self.rodar("semanal", SABADO), ["video-longo.mp4", "video.mp4"])
++
++    def test_validar_nao_publica(self):
++        for modo, dia in (("semanal", SABADO), ("domingo", DOMINGO)):
++            with self.subTest(modo=modo):
++                self.assertEqual(self.rodar(modo, dia, VALIDAR="1"), [])
++
++    def test_validar_nao_publica_nos_irmaos(self):
++        for nome in IRMAOS:
++            with self.subTest(projeto=nome):
++                auto = PROJETOS / nome / "auto"
++                if not (auto / "rodar.sh").exists():
++                    self.skipTest(f"{auto} não está nesta máquina")
++                # controle: a rodada normal publica os dois também nesta cópia
++                self.assertEqual(self.rodar("semanal", SABADO, auto), ["video-longo.mp4", "video.mp4"])
++                for modo, dia in (("semanal", SABADO), ("domingo", DOMINGO)):
++                    self.assertEqual(self.rodar(modo, dia, auto, VALIDAR="1"), [], modo)
++
++    def test_sem_bot_nao_publica(self):
++        for modo, dia in (("semanal", SABADO), ("domingo", DOMINGO)):
++            with self.subTest(modo=modo):
++                self.assertEqual(self.rodar(modo, dia, SEM_BOT="1"), [])
++
++
++if __name__ == "__main__":
++    unittest.main()

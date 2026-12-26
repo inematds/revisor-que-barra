@@ -1,0 +1,13 @@
+Título: Mix local do Clima 24 h atingiu pico verdadeiro de +0,1 dBTP
+Fonte: falhas que voltam · gravidade alta
+Proposta do monitor: Subir de texto para gancho/validador: validador que sai 1 antes de seguir (ou hook PreToolUse) — a conferência vira obrigatória.
+Em resumo: Este erro já aconteceu 39 vezes. Hoje a correção está só anotada num arquivo — depende de alguém lembrar de ler. Proposta: Criar uma trava automática: antes de executar o passo, um verificador olha o comando ou o arquivo e barra se for o erro conhecido, mostrando a lição. O erro deixa de depender de memória.
+Causa provável (outra IA, sem garantia): A redução gradual de volume atingiu a voz junto com a música, e o controle de picos deixou o áudio passar do limite.
+Conserto sugerido (outra IA, sem garantia): Faça o volume baixar aos poucos só na música e limite os picos do áudio com uma medição mais precisa, preservando a imagem do vídeo. Use o caso do Clima 24 h para testar as duas correções.
+Evidência:
+- 2026-12-07 · eventosextremospub/FALHAS.md:1 — Clima 24 h: a mixagem inicial atingiu +0,1 dBTP e o fade começava no CTA falado → correção: Normalizar e aplicar fade apenas na música, mantendo o vídeo idêntico por SHA-256; mix final −16,1 LUFS e −1,9 dBTP
+- 2026-12-07 · eventosextremospub/FALHAS.md:4 — Terremoto grande: mix padrão mediu −18,0 LUFS e +0,2 dBTP e iniciou o fade durante a última frase → correção: Comprimir e normalizar só a faixa de áudio da edição, com fade na trilha; medidos −14,7 LUFS e −1,4 dBTP, com fluxo de vídeo idêntico
+- 2026-12-06 · eventosextremospub/FALHAS.md:6 — Impacto Sul: áudio padrão atingiu +0,1 dBTP e iniciou fade durante o CTA falado → correção: limitar só o áudio desta edição e aplicar fade na trilha; verificados −15,7 LUFS, −1,2 dBTP e fluxo de vídeo idêntico por SHA-256
+- 2026-12-06 · eventosextremospub/FALHAS.md:9 — Clima no Mundo: a mixagem padrão saiu a -18,1 LUFS com pico real de +0,1 dBTP e fade na voz final → correção: trocar apenas a faixa desta edição por mix com compressão, limitador e fade só na música; -15,0 LUFS, -1,2 dBTP e SHA-256 do vídeo idêntico
+- 2026-12-06 · eventosextremospub/FALHAS.md:13 — Clima 24 h: mixagem padrão chegou a 0,0 dBTP e aplicou fade à fala final → correção: Remixar só o áudio com compressão, limitador e fade na trilha. Medidos −15,4 LUFS e −1,4 dBTP, com fluxo de vídeo idêntico por SHA-256
+- 2026-12-06 · eventosextremospub/FALHAS.md:15 — Terremoto grande: a mixagem do motor mediu −17,9 LUFS e +0,1 dBTP, com fade na fala final → correção: Comprimir a voz e aplicar fade só à trilha na edição. Verificado −14,8 LUFS e −1,7 dBTP, com fluxo de vídeo idêntico por SHA-256
