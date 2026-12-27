@@ -61,7 +61,7 @@ The guide and the kit are free. Reviews use the quota of the Claude, ChatGPT or 
 
 ## What's in the kit
 
-This kit lets you have another AI check what your AI changed, before you accept it. For that, you get:
+This kit lets you have another AI check what your AI changed, before the commit (the record in git). The lock acts only at that step: whatever you publish outside git does not go through it. For that, you get:
 
 **A program (`barra.py`):**
 

@@ -61,7 +61,7 @@ O guia e o kit são gratuitos. A revisão gasta a cota da assinatura que você j
 
 ## O que vem no kit
 
-Este kit serve para você pôr outra IA conferindo o que a sua IA mudou, antes de aceitar. Para isso, você recebe:
+Este kit serve para você pôr outra IA conferindo o que a sua IA mudou, antes do commit (o registro no git). A trava age só nesse passo: o que você publicar por fora do git não passa por ela. Para isso, você recebe:
 
 **Um programa (`barra.py`):**
 

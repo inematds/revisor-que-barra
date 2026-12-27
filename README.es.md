@@ -61,7 +61,7 @@ La guía y el kit son gratuitos. La revisión gasta la cuota de la suscripción 
 
 ## Qué incluye el kit
 
-Este kit sirve para que pongas a otra IA a revisar lo que tu IA cambió, antes de aceptarlo. Para eso, recibes:
+Este kit sirve para que pongas a otra IA a revisar lo que tu IA cambió, antes del commit (el registro en git). El seguro actúa solo en ese paso: lo que publiques por fuera de git no pasa por él. Para eso, recibes:
 
 **Un programa (`barra.py`):**
 
